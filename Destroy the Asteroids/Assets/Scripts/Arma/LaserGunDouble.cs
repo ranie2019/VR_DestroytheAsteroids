@@ -2,8 +2,10 @@ using UnityEngine;
 
 public class LaserGunDouble : MonoBehaviour
 {
-    [Header("Configura��es do Laser")]
-    [Tooltip("Animator respons�vel pela anima��o de disparo.")]
+    private static readonly int FireHash = Animator.StringToHash("Fire");
+
+    [Header("Configurações do Laser")]
+    [Tooltip("Animator responsável pela animação de disparo.")]
     [SerializeField] private Animator laserAnimator;
 
     [Header("Som do Disparo")]
@@ -11,14 +13,14 @@ public class LaserGunDouble : MonoBehaviour
     [SerializeField] private AudioClip laserSFX;
 
     [Header("Origens do Raycast")]
-    [Tooltip("Transform de onde o primeiro raycast ser� emitido.")]
+    [Tooltip("Transform de onde o primeiro raycast será emitido.")]
     [SerializeField] private Transform raycastOrigin1;
 
-    [Tooltip("Transform de onde o segundo raycast ser� emitido.")]
+    [Tooltip("Transform de onde o segundo raycast será emitido.")]
     [SerializeField] private Transform raycastOrigin2;
 
-    [Header("Configura��es da Bala")]
-    [Tooltip("Prefab da bala que ser� instanciada ao disparar.")]
+    [Header("Configurações da Bala")]
+    [Tooltip("Prefab da bala que será instanciada ao disparar.")]
     [SerializeField] private GameObject bulletPrefab;
 
     [Tooltip("Velocidade da bala disparada.")]
@@ -36,32 +38,26 @@ public class LaserGunDouble : MonoBehaviour
     private void Awake()
     {
         // Tenta obter o AudioSource automaticamente ou adiciona um novo
-        laserAudioSource = GetComponent<AudioSource>();
-        if (laserAudioSource == null)
+        if (!TryGetComponent(out laserAudioSource))
         {
             laserAudioSource = gameObject.AddComponent<AudioSource>();
         }
 
-        // Atribui o AudioClip ao AudioSource e configura as propriedades do som
-        if (laserSFX != null)
-        {
-            laserAudioSource.clip = laserSFX;
-            laserAudioSource.playOnAwake = false;
-        }
+        laserAudioSource.playOnAwake = false;
     }
 
     public void LaserGunFire()
     {
-        // Ativa a anima��o de disparo, se atribu�da
+        // Ativa a animação de disparo, se atribuída
         if (laserAnimator != null)
         {
-            laserAnimator.SetTrigger("Fire");
+            laserAnimator.SetTrigger(FireHash);
         }
 
-        // Reproduz o som de disparo
+        // Reproduz o som de disparo (PlayOneShot permite tiros rápidos sobrepostos)
         if (laserAudioSource != null && laserSFX != null)
         {
-            laserAudioSource.Play();
+            laserAudioSource.PlayOneShot(laserSFX);
         }
 
         // Instancia e dispara as balas a partir dos dois pontos de spawn
@@ -70,14 +66,14 @@ public class LaserGunDouble : MonoBehaviour
 
     private void FireBullets()
     {
-        // Dispara a partir do primeiro ponto de spawn
-        if (bulletPrefab != null && bulletSpawnPoint1 != null)
+        if (bulletPrefab == null) return;
+
+        if (bulletSpawnPoint1 != null)
         {
             SpawnBullet(bulletSpawnPoint1);
         }
 
-        // Dispara a partir do segundo ponto de spawn
-        if (bulletPrefab != null && bulletSpawnPoint2 != null)
+        if (bulletSpawnPoint2 != null)
         {
             SpawnBullet(bulletSpawnPoint2);
         }
@@ -85,12 +81,16 @@ public class LaserGunDouble : MonoBehaviour
 
     private void SpawnBullet(Transform spawnPoint)
     {
-        // Instancia a bala no ponto de spawn
         GameObject bullet = Instantiate(bulletPrefab, spawnPoint.position, spawnPoint.rotation);
 
-        // Aplica uma for�a na bala para mov�-la para frente
-        Rigidbody bulletRigidbody = bullet.GetComponent<Rigidbody>();
-        if (bulletRigidbody != null)
+        // Garante a mesma direção para balas baseadas em AutoDestroy
+        if (bullet.TryGetComponent(out AutoDestroy autoDestroy))
+        {
+            autoDestroy.DefinirDirecao(spawnPoint.forward);
+        }
+
+        // Velocidade inicial (balas com script próprio de movimento podem sobrescrever)
+        if (bullet.TryGetComponent(out Rigidbody bulletRigidbody) && !bulletRigidbody.isKinematic)
         {
             bulletRigidbody.linearVelocity = spawnPoint.forward * bulletSpeed;
         }

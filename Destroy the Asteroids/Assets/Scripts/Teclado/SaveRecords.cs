@@ -29,7 +29,15 @@ public class SaveRecords : MonoBehaviour
     private const string PrefixoNome = "record_nome_";
     private const string PrefixoScore = "record_score_";
 
-    private readonly CultureInfo culturaPtBr = new CultureInfo("pt-BR");
+    // Mesmo resultado do pt-BR ("1.234"), mas sem depender dos dados de cultura da plataforma
+    // (new CultureInfo("pt-BR") pode lançar exceção em builds com globalização invariante).
+    private static readonly NumberFormatInfo formatoPontuacao = new NumberFormatInfo
+    {
+        NumberGroupSeparator = ".",
+        NumberDecimalSeparator = ",",
+        NumberGroupSizes = new[] { 3 },
+        NumberDecimalDigits = 0
+    };
 
     private void Start()
     {
@@ -53,6 +61,7 @@ public class SaveRecords : MonoBehaviour
 
         records.Add(new RecordData(nomeJogador.Trim(), novaPontuacao));
 
+        // OrderByDescending é estável: em empate, quem já estava no placar fica na frente
         records = records
             .OrderByDescending(r => r.pontuacao)
             .Take(maxRecords)
@@ -60,7 +69,6 @@ public class SaveRecords : MonoBehaviour
 
         SalvarListaNaMemoria(records);
         AplicarListaNaUI(records);
-
     }
 
     /// <summary>
@@ -75,7 +83,6 @@ public class SaveRecords : MonoBehaviour
 
         List<RecordData> records = CarregarRecordsDaMemoria();
         AplicarListaNaUI(records);
-
     }
 
     /// <summary>
@@ -102,6 +109,7 @@ public class SaveRecords : MonoBehaviour
 
             string nome = nomePadrao;
             int pontuacao = 0;
+            bool temPontuacao = false;
 
             if (nomeChild != null && nomeChild.TryGetComponent(out TextMeshProUGUI nomeTMP))
             {
@@ -117,15 +125,17 @@ public class SaveRecords : MonoBehaviour
                     .Replace(",", "")
                     .Trim();
 
-                if (!int.TryParse(textoScore, out pontuacao))
+                temPontuacao = int.TryParse(textoScore, out pontuacao);
+                if (!temPontuacao)
                     pontuacao = 0;
             }
 
-            // Só salva se tiver conteúdo real ou pontuação
-            if (!string.IsNullOrWhiteSpace(nome) || pontuacao > 0)
-            {
-                records.Add(new RecordData(nome, pontuacao));
-            }
+            // Slot vazio (sem pontuação escrita) não vira record.
+            // Antes ele era salvo como "Name / 0", porque o nome nunca ficava vazio.
+            if (!temPontuacao)
+                continue;
+
+            records.Add(new RecordData(nome, pontuacao));
         }
 
         records = records
@@ -135,7 +145,6 @@ public class SaveRecords : MonoBehaviour
 
         SalvarListaNaMemoria(records);
         AplicarListaNaUI(records);
-
     }
 
     /// <summary>
@@ -152,7 +161,6 @@ public class SaveRecords : MonoBehaviour
 
         PlayerPrefs.Save();
         AplicarListaNaUI(new List<RecordData>());
-
     }
 
     /// <summary>
@@ -200,7 +208,6 @@ public class SaveRecords : MonoBehaviour
 
             PlayerPrefs.SetString(PrefixoNome + i, nome);
             PlayerPrefs.SetInt(PrefixoScore + i, pontuacao);
-
         }
 
         PlayerPrefs.Save();
@@ -212,6 +219,11 @@ public class SaveRecords : MonoBehaviour
     /// </summary>
     private void AplicarListaNaUI(List<RecordData> records)
     {
+        // Antes: NullReferenceException aqui se recordObjects não estivesse preenchido
+        // (o record já tinha sido salvo, mas o erro aparecia logo depois).
+        if (recordObjects == null)
+            return;
+
         for (int i = 0; i < recordObjects.Count && i < maxRecords; i++)
         {
             GameObject slot = recordObjects[i];
@@ -227,8 +239,7 @@ public class SaveRecords : MonoBehaviour
                     nomeTMP.text = records[i].nome;
 
                 if (recordChild != null && recordChild.TryGetComponent(out TextMeshProUGUI scoreTMP))
-                    scoreTMP.text = records[i].pontuacao.ToString("N0", culturaPtBr);
-
+                    scoreTMP.text = records[i].pontuacao.ToString("N0", formatoPontuacao);
             }
             else
             {
@@ -237,8 +248,12 @@ public class SaveRecords : MonoBehaviour
 
                 if (recordChild != null && recordChild.TryGetComponent(out TextMeshProUGUI scoreTMP))
                     scoreTMP.text = "";
-
             }
         }
+    }
+
+    private void OnValidate()
+    {
+        maxRecords = Mathf.Max(maxRecords, 1);
     }
 }

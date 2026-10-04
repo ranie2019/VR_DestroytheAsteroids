@@ -3157,7 +3157,7 @@ struct U3CSubmitEmailU3Ed__8_tEEC38879F7D822931E2266333B2AB7F8ED4D64A7  : public
 	String_t* ___email;
 	DemoScene_t4D24FA29E9FD3DDC0615B50C7258F9306BFD9292* ___U3CU3E4__this;
 };
-struct U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144  : public RuntimeObject
+struct U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89  : public RuntimeObject
 {
 	int32_t ___U3CU3E1__state;
 	RuntimeObject* ___U3CU3E2__current;
@@ -23219,6 +23219,8 @@ struct AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98  : public MonoBehav
 	float ___lifeTime;
 	float ___velocidade;
 	Rigidbody_t268697F5A994213ED97393309870968BC1C7393C* ___rb;
+	Vector3_t24C512C7B96BBABAD472002D0BA2BDA40A5A80B2 ___direcaoInicial;
+	bool ___direcaoDefinida;
 };
 struct AutoLoadPipelineAsset_t7DFF416524F01AABFA7C70FDBFE0EF4DC2C4C553  : public MonoBehaviour_t532A11E69716D348D8AA7F854AFCBFCB8AD17F71
 {
@@ -23602,10 +23604,12 @@ struct Disparo_t02F1A0A343CC1259980202E429DA4DA156237889  : public MonoBehaviour
 	AudioClip_t5D272C4EB4F2D3ED49F1C346DEA373CF6D585F20* ___audio;
 	GameObject_t76FEDD663AB33C991A9C9A23129337651094216F* ___bulletPrefab;
 	Transform_tB27202C6F4E36D225EE28A13E4D662BF99785DB1* ___bulletSpawnPoint;
+	Transform_tB27202C6F4E36D225EE28A13E4D662BF99785DB1* ___spawnReferenciaCorreta;
 	float ___fireRate;
 	float ___distanciaExtraDoSpawn;
 	float ___tempoIgnorarColisaoInicial;
 	ColliderU5BU5D_t94A9D70F63D095AFF2A9B4613012A5F7F3141787* ___collidersParaIgnorar;
+	bool ___mostrarDebug;
 	AudioSource_t871AC2272F896738252F04EE949AEF5B241D3299* ___audioSource;
 	float ___nextFireTime;
 };
@@ -29418,9 +29422,9 @@ IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15177[2] =
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15178[2] = 
 {
 	static_cast<int32_t>(offsetof(ArmaAttachPorMao_tAAC76A86F6CEE9A8CD60BB21C735DEC07528A5DD, ___pontoMaoDireita)),static_cast<int32_t>(offsetof(ArmaAttachPorMao_tAAC76A86F6CEE9A8CD60BB21C735DEC07528A5DD, ___pontoMaoEsquerda)),};
-IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15179[3] = 
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15179[5] = 
 {
-	static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___lifeTime)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___velocidade)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___rb)),};
+	static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___lifeTime)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___velocidade)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___rb)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___direcaoInicial)),static_cast<int32_t>(offsetof(AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98, ___direcaoDefinida)),};
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15180[7] = 
 {
 	static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___velocidade)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___tagAlvo)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___prefabFragmento)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___quantidadeFragmentos)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___forcaFragmentos)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___tempoDeVida)),static_cast<int32_t>(offsetof(BulletExplosao_tCEABEB841D51B5357A2481692225E3541CE331DA, ___alvo)),};
@@ -29438,10 +29442,10 @@ IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15184[17] =
 	static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___firePoint)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___maxLaserDistance)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___lineRenderer)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___gameController)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___energyBar)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___maxEnergy)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___depletionRate)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___rechargeDelay)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___rechargeDuration)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___laserSound)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___audioSource)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___isLaserActive)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___isRecharging)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___currentEnergy)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___rechargeTimer)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___laserStart)),static_cast<int32_t>(offsetof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1, ___laserEnd)),};
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15185[6] = 
 {
-	static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___U3CU3E1__state)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___U3CU3E2__current)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___bulletCol)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___U3CU3E4__this)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___U3CiU3E5__1)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144, ___U3CcolU3E5__2)),};
-IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15186[9] = 
+	static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___U3CU3E1__state)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___U3CU3E2__current)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___bulletCol)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___U3CU3E4__this)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___U3CiU3E5__1)),static_cast<int32_t>(offsetof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89, ___U3CcolU3E5__2)),};
+IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15186[11] = 
 {
-	static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___audio)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___bulletPrefab)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___bulletSpawnPoint)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___fireRate)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___distanciaExtraDoSpawn)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___tempoIgnorarColisaoInicial)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___collidersParaIgnorar)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___audioSource)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___nextFireTime)),};
+	static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___audio)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___bulletPrefab)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___bulletSpawnPoint)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___spawnReferenciaCorreta)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___fireRate)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___distanciaExtraDoSpawn)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___tempoIgnorarColisaoInicial)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___collidersParaIgnorar)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___mostrarDebug)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___audioSource)),static_cast<int32_t>(offsetof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889, ___nextFireTime)),};
 IL2CPP_EXTERN_C const int32_t g_FieldOffsetTable15187[1] = 
 {
 	static_cast<int32_t>(offsetof(HapticFeedback_t88830E5F6B278B8BD1A4EDC5D7FD34F999EF9CDA, ___grabInteractable)),};

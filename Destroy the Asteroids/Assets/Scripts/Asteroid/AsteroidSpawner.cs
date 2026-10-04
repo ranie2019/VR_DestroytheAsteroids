@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class AsteroidSpawner : MonoBehaviour
@@ -23,14 +24,14 @@ public class AsteroidSpawner : MonoBehaviour
     [Tooltip("Tempo mínimo permitido de pausa.")]
     [SerializeField] private float tempoPausaMinimo = 0.5f;
 
-    [Header("Dificuldade por tempo (a cada 30s)")]
-    [Tooltip("A cada 30 segundos, diminui o intervalo de spawn em 0.1.")]
+    [Header("Dificuldade por tempo")]
+    [Tooltip("A cada intervalo de dificuldade, diminui o intervalo de spawn neste valor.")]
     [SerializeField] private float reduzirIntervaloSpawn = 0.1f;
 
-    [Tooltip("A cada 30 segundos, diminui o tempo de pausa em 0.5.")]
+    [Tooltip("A cada intervalo de dificuldade, diminui o tempo de pausa neste valor.")]
     [SerializeField] private float reduzirTempoPausa = 0.5f;
 
-    [Tooltip("De quanto em quanto tempo aplica a dificuldade.")]
+    [Tooltip("De quanto em quanto tempo (segundos) aplica a dificuldade.")]
     [SerializeField] private float intervaloDificuldadeSegundos = 30f;
 
     [Header("Modelos de Asteroides")]
@@ -39,6 +40,13 @@ public class AsteroidSpawner : MonoBehaviour
     [Header("Organização (opcional)")]
     [Tooltip("Se preencher, os asteroides vão nascer como filhos desse objeto (facilita limpar/resetar).")]
     [SerializeField] private Transform paiDosAsteroides;
+
+    [Header("Limpeza (opcional)")]
+    [Tooltip("Se ligado, ResetSpawner também remove asteroides gerados quando NÃO há 'Pai Dos Asteroides'.")]
+    [SerializeField] private bool limparAsteroidesNoReset = true;
+
+    [Tooltip("Remove cada asteroide após X segundos (evita acúmulo de asteroides que passaram do jogador). 0 = desligado.")]
+    [SerializeField] private float tempoDeVidaAsteroide = 0f;
 
     private enum Estado { Ativo, Pausa }
     private Estado estado = Estado.Ativo;
@@ -51,6 +59,9 @@ public class AsteroidSpawner : MonoBehaviour
     private float intervaloSpawnOriginal;
     private float tempoAtivoOriginal;
     private float tempoPausaOriginal;
+
+    // Asteroides gerados quando não há objeto pai (para poder limpar no reset)
+    private readonly List<GameObject> asteroidesGerados = new List<GameObject>();
 
     private void Awake()
     {
@@ -66,7 +77,7 @@ public class AsteroidSpawner : MonoBehaviour
 
     private void Update()
     {
-        // ===== 1) Dificuldade por tempo (a cada 30s) =====
+        // ===== 1) Dificuldade por tempo =====
         timerDificuldade += Time.deltaTime;
         if (timerDificuldade >= intervaloDificuldadeSegundos)
         {
@@ -84,7 +95,10 @@ public class AsteroidSpawner : MonoBehaviour
             if (timerSpawn >= intervaloSpawn)
             {
                 SpawnAsteroid();
-                timerSpawn = 0f;
+
+                // Mantém o tempo excedente (sem acumular atraso), limitado a 1 intervalo
+                // para não "disparar em rajada" depois de um travamento.
+                timerSpawn = Mathf.Min(timerSpawn - intervaloSpawn, intervaloSpawn);
             }
 
             // Terminou o tempo ATIVO? vai pra PAUSA
@@ -111,10 +125,10 @@ public class AsteroidSpawner : MonoBehaviour
 
     private void AplicarDificuldade()
     {
-        // Intervalo de spawn cai 0.1 a cada 30s
+        // Diminui o intervalo de spawn
         intervaloSpawn = Mathf.Max(intervaloSpawn - reduzirIntervaloSpawn, intervaloSpawnMinimo);
 
-        // Tempo de pausa cai 0.5 a cada 30s
+        // Diminui o tempo de pausa
         tempoPausa = Mathf.Max(tempoPausa - reduzirTempoPausa, tempoPausaMinimo);
     }
 
@@ -127,19 +141,38 @@ public class AsteroidSpawner : MonoBehaviour
 
         Vector3 pos = GetRandomSpawnPosition();
 
+        GameObject asteroide;
+
         if (paiDosAsteroides != null)
-            Instantiate(prefab, pos, Quaternion.identity, paiDosAsteroides);
+        {
+            asteroide = Instantiate(prefab, pos, Quaternion.identity, paiDosAsteroides);
+        }
         else
-            Instantiate(prefab, pos, Quaternion.identity);
+        {
+            asteroide = Instantiate(prefab, pos, Quaternion.identity);
+
+            // Guarda a referência para poder limpar no ResetSpawner
+            if (limparAsteroidesNoReset)
+            {
+                asteroidesGerados.RemoveAll(a => a == null);
+                asteroidesGerados.Add(asteroide);
+            }
+        }
+
+        if (tempoDeVidaAsteroide > 0f)
+            Destroy(asteroide, tempoDeVidaAsteroide);
     }
 
     private Vector3 GetRandomSpawnPosition()
     {
-        return transform.position + new Vector3(
+        Vector3 offsetLocal = new Vector3(
             Random.Range(-tamanhoArea.x / 2f, tamanhoArea.x / 2f),
             Random.Range(-tamanhoArea.y / 2f, tamanhoArea.y / 2f),
             Random.Range(-tamanhoArea.z / 2f, tamanhoArea.z / 2f)
         );
+
+        // Respeita a rotação do spawner (com rotação zero, é idêntico ao comportamento anterior)
+        return transform.position + transform.rotation * offsetLocal;
     }
 
     public void ResetSpawner()
@@ -159,11 +192,41 @@ public class AsteroidSpawner : MonoBehaviour
             for (int i = paiDosAsteroides.childCount - 1; i >= 0; i--)
                 Destroy(paiDosAsteroides.GetChild(i).gameObject);
         }
+
+        // Limpa os asteroides gerados sem objeto pai
+        for (int i = asteroidesGerados.Count - 1; i >= 0; i--)
+        {
+            if (asteroidesGerados[i] != null)
+                Destroy(asteroidesGerados[i]);
+        }
+        asteroidesGerados.Clear();
+    }
+
+    private void OnValidate()
+    {
+        tamanhoArea = Vector3.Max(tamanhoArea, Vector3.zero);
+
+        intervaloSpawnMinimo = Mathf.Max(intervaloSpawnMinimo, 0.01f);
+        intervaloSpawn = Mathf.Max(intervaloSpawn, intervaloSpawnMinimo);
+
+        tempoAtivo = Mathf.Max(tempoAtivo, 0.1f);
+        tempoPausaMinimo = Mathf.Max(tempoPausaMinimo, 0f);
+        tempoPausa = Mathf.Max(tempoPausa, tempoPausaMinimo);
+
+        reduzirIntervaloSpawn = Mathf.Max(reduzirIntervaloSpawn, 0f);
+        reduzirTempoPausa = Mathf.Max(reduzirTempoPausa, 0f);
+        intervaloDificuldadeSegundos = Mathf.Max(intervaloDificuldadeSegundos, 0.1f);
+        tempoDeVidaAsteroide = Mathf.Max(tempoDeVidaAsteroide, 0f);
     }
 
     private void OnDrawGizmos()
     {
         Gizmos.color = new Color(0, 1, 0, 0.25f);
-        Gizmos.DrawCube(transform.position, tamanhoArea);
+
+        // Desenha a área já com a rotação do spawner
+        Matrix4x4 anterior = Gizmos.matrix;
+        Gizmos.matrix = Matrix4x4.TRS(transform.position, transform.rotation, Vector3.one);
+        Gizmos.DrawCube(Vector3.zero, tamanhoArea);
+        Gizmos.matrix = anterior;
     }
 }

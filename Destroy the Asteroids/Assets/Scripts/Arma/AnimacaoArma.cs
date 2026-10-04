@@ -2,18 +2,29 @@ using UnityEngine;
 
 public class AnimacaoArma : MonoBehaviour
 {
-    // Lista de referências para os componentes Animator
     [Header("Configurações de Animação")]
     [Tooltip("Referências aos Animators dos objetos.")]
     [SerializeField] private Animator[] animators;
 
-    // Nome do parâmetro bool que controla a animação de "Fire"
     [Header("Controle de Parâmetro")]
-    [SerializeField] private string parametroFire = "Fire";  // A variável agora é configurável no Inspector
+    [Tooltip("Nome do parâmetro bool que controla a animação de Fire.")]
+    [SerializeField] private string parametroFire = "Fire";
+
+    private int parametroFireHash;
 
     private void Awake()
     {
-        // Garantir que todos os Animators estejam configurados
+        parametroFireHash = Animator.StringToHash(parametroFire);
+
+        // Se a lista estiver vazia, tenta usar o Animator do próprio objeto
+        if (animators == null || animators.Length == 0)
+        {
+            Animator local = GetComponent<Animator>();
+            animators = local != null ? new[] { local } : new Animator[0];
+            return;
+        }
+
+        // Garante que todos os Animators estejam configurados
         for (int i = 0; i < animators.Length; i++)
         {
             if (animators[i] == null)
@@ -21,50 +32,45 @@ public class AnimacaoArma : MonoBehaviour
                 animators[i] = GetComponent<Animator>();
                 if (animators[i] == null)
                 {
-                    Debug.LogError($"Animator não encontrado no objeto para índice {i}. Certifique-se de que há um Animator anexado.");
+                    Debug.LogError($"Animator não encontrado no objeto para índice {i}. Certifique-se de que há um Animator anexado.", this);
                 }
             }
         }
     }
 
-    // Método para ativar a animação
     public void AtivarAnimacao()
     {
-        // Verifica se os Animators estão configurados
-        foreach (Animator animator in animators)
-        {
-            if (animator != null)
-            {
-                // Ativa a animação de "Fire"
-                animator.SetBool(parametroFire, true);
-            }
-        }
+        DefinirEstado(true);
     }
 
-    // Método para desativar a animação
     public void DesativarAnimacao()
     {
-        // Verifica se os Animators estão configurados
+        DefinirEstado(false);
+    }
+
+    public void AlternarAnimacao()
+    {
+        if (animators == null) return;
+
         foreach (Animator animator in animators)
         {
             if (animator != null)
             {
-                // Desativa a animação de "Fire"
-                animator.SetBool(parametroFire, false);
+                bool estadoAtual = animator.GetBool(parametroFireHash);
+                animator.SetBool(parametroFireHash, !estadoAtual);
             }
         }
     }
 
-    // Método para alternar o estado da animação
-    public void AlternarAnimacao()
+    private void DefinirEstado(bool valor)
     {
+        if (animators == null) return;
+
         foreach (Animator animator in animators)
         {
             if (animator != null)
             {
-                // Alterna entre ativar ou desativar a animação de "Fire"
-                bool estadoAtual = animator.GetBool(parametroFire);
-                animator.SetBool(parametroFire, !estadoAtual);
+                animator.SetBool(parametroFireHash, valor);
             }
         }
     }

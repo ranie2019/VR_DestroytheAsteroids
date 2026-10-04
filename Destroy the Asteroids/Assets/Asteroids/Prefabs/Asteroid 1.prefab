@@ -188,11 +188,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 637c02e9ab06cf64992aea6bc70d28d8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  initialSpeed: 100
-  maxSpeed: 999
+  initialSpeed: 200
+  maxSpeed: 800
   speedIncreaseRate: 0.5
-  rotationalSpeedMin: 10
-  rotationalSpeedMax: 60
+  rotationalSpeedMin: 1
+  rotationalSpeedMax: 20
   movementDirection: {x: -1, y: 0, z: 0}
 --- !u!114 &1490778277115793765
 MonoBehaviour:

@@ -140,6 +140,8 @@ extern void ArmaAttachPorMao_GetAttachTransform_mDFB6F9B408EA79F6B102294A1540A25
 extern void ArmaAttachPorMao__ctor_m9B48FC0BF5A9B53E65371CAA2EAD3236E6ABAB04 (void);
 extern void AutoDestroy_Awake_m283F27E8DC7EDA688A07087CF5317B6A044433F9 (void);
 extern void AutoDestroy_Start_mE6A15D8E31C0F853D88B29447A25E2623A5F2637 (void);
+extern void AutoDestroy_DefinirDirecao_m2FD4B7B1C4229F6A571A6A7CCAC99A31A6186598 (void);
+extern void AutoDestroy_AplicarVelocidade_m448B97520CD7A1524EC573DA87FEAB0E6D1A46E4 (void);
 extern void AutoDestroy_OnCollisionEnter_m45CC1A9BC538CB92E73B4578FE174089B25E7AE0 (void);
 extern void AutoDestroy__ctor_m861058CD9FE382B142E517F0148176BB0FD1D886 (void);
 extern void BulletExplosao_Start_m1721561AD6BA5266272A8C46A8222B862130DFA1 (void);
@@ -183,12 +185,12 @@ extern void Disparo_PlayLaserSound_m90A21116C8D43C861C4B148F3F7A04CA1B5C08C3 (vo
 extern void Disparo_FireBulletSeguro_mF8D8C03DB51EA8F9366F8562EEF234249BADE7BD (void);
 extern void Disparo_ReativarColisoesDepois_m48EA23B9161C385441CBD21CE933241F455DE0A9 (void);
 extern void Disparo__ctor_mBB9268890684D937BCB09AD28F7D178B1CD189FB (void);
-extern void U3CReativarColisoesDepoisU3Ed__13__ctor_m0B61038A8361A24D342D536DDCD6A53420ADED90 (void);
-extern void U3CReativarColisoesDepoisU3Ed__13_System_IDisposable_Dispose_mDDE5E361ECD2EF120137A911AE770D840FD231DF (void);
-extern void U3CReativarColisoesDepoisU3Ed__13_MoveNext_mA018405E66D05A322EB677E45AF0B9D72C3D0D26 (void);
-extern void U3CReativarColisoesDepoisU3Ed__13_System_Collections_Generic_IEnumeratorU3CSystem_ObjectU3E_get_Current_mED3025090523C8E4A98A80D96A24CE0F80710BFD (void);
-extern void U3CReativarColisoesDepoisU3Ed__13_System_Collections_IEnumerator_Reset_m5FE431C62739F4E97A0FE7FC4F0B6A6041A79C7C (void);
-extern void U3CReativarColisoesDepoisU3Ed__13_System_Collections_IEnumerator_get_Current_mADC286997470E8B104BEE6166F218D9994D5CD0E (void);
+extern void U3CReativarColisoesDepoisU3Ed__15__ctor_m2A4F5964BB2AA37899EC1BF9B499F72481030017 (void);
+extern void U3CReativarColisoesDepoisU3Ed__15_System_IDisposable_Dispose_mD491A23D33C4C081184483DEC2AB4C30346107F7 (void);
+extern void U3CReativarColisoesDepoisU3Ed__15_MoveNext_m71D13AFB9C5C658A616F271C5C936F63C3C3EEDA (void);
+extern void U3CReativarColisoesDepoisU3Ed__15_System_Collections_Generic_IEnumeratorU3CSystem_ObjectU3E_get_Current_m8F5C54DD184D96CCA510759168B2B284ADCE4C9A (void);
+extern void U3CReativarColisoesDepoisU3Ed__15_System_Collections_IEnumerator_Reset_m673ADB35A9B482482FFDE66BB4FFE60041EF3685 (void);
+extern void U3CReativarColisoesDepoisU3Ed__15_System_Collections_IEnumerator_get_Current_mA8CF5D75A91B713F8C9FAE9D3748147E903F9853 (void);
 extern void HapticFeedback_OnEnable_m8D94427E8EFE4FABB5F3ABA9AD9A163DD55F52A5 (void);
 extern void HapticFeedback_OnDisable_m9145AE096EE1611058A5DCA6BE84EAF58986ED80 (void);
 extern void HapticFeedback_SendHapticFeedback_m2CB3249C7DFC35C759EC262F37BF33EFECDC1F5C (void);
@@ -1085,7 +1087,7 @@ extern void TrackingModeOriginXRInput_TrackingOriginUpdated_m3550246454332A43DE9
 extern void TrackingModeOriginXRInput_Update_mBC9AAC5E0EE518BBE1E2944D8B9501D93504EB77 (void);
 extern void TrackingModeOriginXRInput__ctor_mE4357A9E01648A3BFD2BDFF39248BE28EB21802C (void);
 extern void TrackingModeOriginXRInput__cctor_m9734F5803E2FFAC996A84B0FC98B8414D5C65ED3 (void);
-static Il2CppMethodPointer s_methodPointers[1105] = 
+static Il2CppMethodPointer s_methodPointers[1107] = 
 {
 	CFX_AutoDestructShuriken_OnEnable_m95AB27DC91BCCF60D378AE0665B095D44331D78A,
 	CFX_AutoDestructShuriken_CheckIfAlive_mCFAEBF84CD35FBF9C742C9A170183136AAB53535,
@@ -1219,6 +1221,8 @@ static Il2CppMethodPointer s_methodPointers[1105] =
 	ArmaAttachPorMao__ctor_m9B48FC0BF5A9B53E65371CAA2EAD3236E6ABAB04,
 	AutoDestroy_Awake_m283F27E8DC7EDA688A07087CF5317B6A044433F9,
 	AutoDestroy_Start_mE6A15D8E31C0F853D88B29447A25E2623A5F2637,
+	AutoDestroy_DefinirDirecao_m2FD4B7B1C4229F6A571A6A7CCAC99A31A6186598,
+	AutoDestroy_AplicarVelocidade_m448B97520CD7A1524EC573DA87FEAB0E6D1A46E4,
 	AutoDestroy_OnCollisionEnter_m45CC1A9BC538CB92E73B4578FE174089B25E7AE0,
 	AutoDestroy__ctor_m861058CD9FE382B142E517F0148176BB0FD1D886,
 	BulletExplosao_Start_m1721561AD6BA5266272A8C46A8222B862130DFA1,
@@ -1262,12 +1266,12 @@ static Il2CppMethodPointer s_methodPointers[1105] =
 	Disparo_FireBulletSeguro_mF8D8C03DB51EA8F9366F8562EEF234249BADE7BD,
 	Disparo_ReativarColisoesDepois_m48EA23B9161C385441CBD21CE933241F455DE0A9,
 	Disparo__ctor_mBB9268890684D937BCB09AD28F7D178B1CD189FB,
-	U3CReativarColisoesDepoisU3Ed__13__ctor_m0B61038A8361A24D342D536DDCD6A53420ADED90,
-	U3CReativarColisoesDepoisU3Ed__13_System_IDisposable_Dispose_mDDE5E361ECD2EF120137A911AE770D840FD231DF,
-	U3CReativarColisoesDepoisU3Ed__13_MoveNext_mA018405E66D05A322EB677E45AF0B9D72C3D0D26,
-	U3CReativarColisoesDepoisU3Ed__13_System_Collections_Generic_IEnumeratorU3CSystem_ObjectU3E_get_Current_mED3025090523C8E4A98A80D96A24CE0F80710BFD,
-	U3CReativarColisoesDepoisU3Ed__13_System_Collections_IEnumerator_Reset_m5FE431C62739F4E97A0FE7FC4F0B6A6041A79C7C,
-	U3CReativarColisoesDepoisU3Ed__13_System_Collections_IEnumerator_get_Current_mADC286997470E8B104BEE6166F218D9994D5CD0E,
+	U3CReativarColisoesDepoisU3Ed__15__ctor_m2A4F5964BB2AA37899EC1BF9B499F72481030017,
+	U3CReativarColisoesDepoisU3Ed__15_System_IDisposable_Dispose_mD491A23D33C4C081184483DEC2AB4C30346107F7,
+	U3CReativarColisoesDepoisU3Ed__15_MoveNext_m71D13AFB9C5C658A616F271C5C936F63C3C3EEDA,
+	U3CReativarColisoesDepoisU3Ed__15_System_Collections_Generic_IEnumeratorU3CSystem_ObjectU3E_get_Current_m8F5C54DD184D96CCA510759168B2B284ADCE4C9A,
+	U3CReativarColisoesDepoisU3Ed__15_System_Collections_IEnumerator_Reset_m673ADB35A9B482482FFDE66BB4FFE60041EF3685,
+	U3CReativarColisoesDepoisU3Ed__15_System_Collections_IEnumerator_get_Current_mA8CF5D75A91B713F8C9FAE9D3748147E903F9853,
 	HapticFeedback_OnEnable_m8D94427E8EFE4FABB5F3ABA9AD9A163DD55F52A5,
 	HapticFeedback_OnDisable_m9145AE096EE1611058A5DCA6BE84EAF58986ED80,
 	HapticFeedback_SendHapticFeedback_m2CB3249C7DFC35C759EC262F37BF33EFECDC1F5C,
@@ -2193,7 +2197,7 @@ static Il2CppMethodPointer s_methodPointers[1105] =
 	TrackingModeOriginXRInput__ctor_mE4357A9E01648A3BFD2BDFF39248BE28EB21802C,
 	TrackingModeOriginXRInput__cctor_m9734F5803E2FFAC996A84B0FC98B8414D5C65ED3,
 };
-static const int32_t s_InvokerIndices[1105] = 
+static const int32_t s_InvokerIndices[1107] = 
 {
 	23536,
 	23271,
@@ -2326,6 +2330,8 @@ static const int32_t s_InvokerIndices[1105] =
 	15197,
 	23536,
 	23536,
+	23536,
+	17999,
 	23536,
 	17753,
 	23536,
@@ -3303,7 +3309,7 @@ static const int32_t s_InvokerIndices[1105] =
 };
 static const Il2CppTokenIndexMethodTuple s_reversePInvokeIndices[1] = 
 {
-	{ 0x060001CB, 107,  (void**)&SteamManager_SteamAPIDebugTextHook_mE823E1FDE6772E46FCFE6845DFE4084EC52A02C2_RuntimeMethod_var, 0 },
+	{ 0x060001CD, 107,  (void**)&SteamManager_SteamAPIDebugTextHook_mE823E1FDE6772E46FCFE6845DFE4084EC52A02C2_RuntimeMethod_var, 0 },
 };
 static const Il2CppTokenRangePair s_rgctxIndices[5] = 
 {
@@ -3311,7 +3317,7 @@ static const Il2CppTokenRangePair s_rgctxIndices[5] =
 	{ 0x020000CB, { 10, 4 } },
 	{ 0x020000CC, { 14, 7 } },
 	{ 0x020000CD, { 21, 4 } },
-	{ 0x0600014B, { 0, 3 } },
+	{ 0x0600014D, { 0, 3 } },
 };
 extern const uint32_t g_rgctx_GameObject_GetComponentsInChildren_TisT_t0B128ED4BB489FEC57BF94B22A3F4064061191C1_m09B9AC120F5208687D1A16F6A2B76E4DE0BC2F3F;
 extern const uint32_t g_rgctx_TU5BU5D_t163BAB3678EFD969A91521306949471E16BF4920;
@@ -3370,7 +3376,7 @@ IL2CPP_EXTERN_C const Il2CppCodeGenModule g_AssemblyU2DCSharp_CodeGenModule;
 const Il2CppCodeGenModule g_AssemblyU2DCSharp_CodeGenModule = 
 {
 	"Assembly-CSharp.dll",
-	1105,
+	1107,
 	s_methodPointers,
 	0,
 	NULL,

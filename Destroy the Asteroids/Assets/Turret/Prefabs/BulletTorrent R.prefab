@@ -156,7 +156,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   tagAlvo: Asteroid
   tempoDeVida: 5
-  velocidade: 7000
+  velocidade: 8000
 --- !u!95 &6344643220603714875
 Animator:
   serializedVersion: 7

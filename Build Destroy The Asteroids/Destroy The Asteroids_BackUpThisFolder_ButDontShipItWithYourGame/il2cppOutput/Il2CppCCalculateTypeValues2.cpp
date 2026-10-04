@@ -6232,7 +6232,7 @@ struct UnionCase_t4018E8BDE8920E824AAC97A52BF1A3B2370822F5  : public RuntimeObje
 	FSharpFunction_t0E774A1B668FEBC728E9C664A2A4A58A409EF6DF* ___FieldReader;
 	FSharpFunction_t0E774A1B668FEBC728E9C664A2A4A58A409EF6DF* ___Constructor;
 };
-struct U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144  : public RuntimeObject
+struct U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89  : public RuntimeObject
 {
 	int32_t ___U3CU3E1__state;
 	RuntimeObject* ___U3CU3E2__current;
@@ -52404,6 +52404,8 @@ struct AutoDestroy_t8A76D160F1165BEEC215A35F09FFE46E5A810A98  : public MonoBehav
 	float ___lifeTime;
 	float ___velocidade;
 	Rigidbody_t268697F5A994213ED97393309870968BC1C7393C* ___rb;
+	Vector3_t24C512C7B96BBABAD472002D0BA2BDA40A5A80B2 ___direcaoInicial;
+	bool ___direcaoDefinida;
 };
 struct AutoLoadPipelineAsset_t7DFF416524F01AABFA7C70FDBFE0EF4DC2C4C553  : public MonoBehaviour_t532A11E69716D348D8AA7F854AFCBFCB8AD17F71
 {
@@ -52863,10 +52865,12 @@ struct Disparo_t02F1A0A343CC1259980202E429DA4DA156237889  : public MonoBehaviour
 	AudioClip_t5D272C4EB4F2D3ED49F1C346DEA373CF6D585F20* ___audio;
 	GameObject_t76FEDD663AB33C991A9C9A23129337651094216F* ___bulletPrefab;
 	Transform_tB27202C6F4E36D225EE28A13E4D662BF99785DB1* ___bulletSpawnPoint;
+	Transform_tB27202C6F4E36D225EE28A13E4D662BF99785DB1* ___spawnReferenciaCorreta;
 	float ___fireRate;
 	float ___distanciaExtraDoSpawn;
 	float ___tempoIgnorarColisaoInicial;
 	ColliderU5BU5D_t94A9D70F63D095AFF2A9B4613012A5F7F3141787* ___collidersParaIgnorar;
+	bool ___mostrarDebug;
 	AudioSource_t871AC2272F896738252F04EE949AEF5B241D3299* ___audioSource;
 	float ___nextFireTime;
 };
@@ -70678,7 +70682,7 @@ const Il2CppTypeDefinitionSizes g_typeDefinitionSize15183 = { sizeof(BuracoNegro
 IL2CPP_EXTERN_C_CONST Il2CppTypeDefinitionSizes g_typeDefinitionSize15184;
 const Il2CppTypeDefinitionSizes g_typeDefinitionSize15184 = { sizeof(ContinuousLaser_t83E558EB31F677591743B06B31B55911A5F80FD1), -1, 0, 0 };
 IL2CPP_EXTERN_C_CONST Il2CppTypeDefinitionSizes g_typeDefinitionSize15185;
-const Il2CppTypeDefinitionSizes g_typeDefinitionSize15185 = { sizeof(U3CReativarColisoesDepoisU3Ed__13_tCB1D9759DBFA9C0D148DEBE850FD385465CA2144), -1, 0, 0 };
+const Il2CppTypeDefinitionSizes g_typeDefinitionSize15185 = { sizeof(U3CReativarColisoesDepoisU3Ed__15_t5F147AA176EBEA227A6205C270F7E5B5294A3C89), -1, 0, 0 };
 IL2CPP_EXTERN_C_CONST Il2CppTypeDefinitionSizes g_typeDefinitionSize15186;
 const Il2CppTypeDefinitionSizes g_typeDefinitionSize15186 = { sizeof(Disparo_t02F1A0A343CC1259980202E429DA4DA156237889), -1, 0, 0 };
 IL2CPP_EXTERN_C_CONST Il2CppTypeDefinitionSizes g_typeDefinitionSize15187;

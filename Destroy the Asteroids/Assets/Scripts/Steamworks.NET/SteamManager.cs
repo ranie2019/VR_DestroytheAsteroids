@@ -4,6 +4,9 @@
 // irrevocable license to copy and modify this file as you see fit.
 //
 // Version: 1.0.13
+//
+// Local changes are marked with [MOD]. Everything else is the upstream file.
+// Upgrading Steamworks.NET overwrites this file, so re-apply the [MOD] blocks afterwards.
 
 #if !(UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX || STEAMWORKS_WIN || STEAMWORKS_LIN_OSX)
 #define DISABLESTEAMWORKS
@@ -22,12 +25,29 @@ using Steamworks;
 [DisallowMultipleComponent]
 public class SteamManager : MonoBehaviour {
 #if !DISABLESTEAMWORKS
+	// [MOD] Your Steam AppID, set in the Inspector instead of editing this file.
+	// 0 keeps the original behaviour (AppId_t.Invalid): no DRM check, use steam_appid.txt while developing.
+	// Set it to the real AppID before shipping and remove steam_appid.txt from the game depot.
+	// The SteamManager must be placed in the scene for this value to be used (a manager created
+	// automatically at runtime always has 0).
+	[Tooltip("Your Steam AppID. 0 = AppId_t.Invalid (development, uses steam_appid.txt).")]
+	[SerializeField] protected uint m_SteamAppId = 0;
+
 	protected static bool s_EverInitialized = false;
+
+	// [MOD] True once the application started quitting, so nothing recreates the manager at that point.
+	protected static bool s_Quitting = false;
 
 	protected static SteamManager s_instance;
 	protected static SteamManager Instance {
 		get {
 			if (s_instance == null) {
+				// [MOD] Creating a new SteamManager while quitting makes Awake throw
+				// "Tried to Initialize the SteamAPI twice in one session!".
+				if (s_Quitting) {
+					return null;
+				}
+
 				return new GameObject("SteamManager").AddComponent<SteamManager>();
 			}
 			else {
@@ -39,7 +59,9 @@ public class SteamManager : MonoBehaviour {
 	protected bool m_bInitialized = false;
 	public static bool Initialized {
 		get {
-			return Instance.m_bInitialized;
+			// [MOD] Instance can be null while quitting.
+			SteamManager instance = Instance;
+			return instance != null && instance.m_bInitialized;
 		}
 	}
 
@@ -56,6 +78,7 @@ public class SteamManager : MonoBehaviour {
 	private static void InitOnPlayMode()
 	{
 		s_EverInitialized = false;
+		s_Quitting = false; // [MOD]
 		s_instance = null;
 	}
 #endif
@@ -93,10 +116,20 @@ public class SteamManager : MonoBehaviour {
 			// Note that this will run which ever version you have installed in steam. Which may not be the precise executable
 			// we were currently running.
 
-			// Once you get a Steam AppID assigned by Valve, you need to replace AppId_t.Invalid with it and
-			// remove steam_appid.txt from the game depot. eg: "(AppId_t)480" or "new AppId_t(480)".
+			// Once you get a Steam AppID assigned by Valve, you need to set it in the Inspector (m_SteamAppId) and
+			// remove steam_appid.txt from the game depot.
 			// See the Valve documentation for more information: https://partner.steamgames.com/doc/sdk/api#initialization_and_shutdown
-			if (SteamAPI.RestartAppIfNecessary(AppId_t.Invalid)) {
+
+			// [MOD] AppID comes from the Inspector; 0 falls back to AppId_t.Invalid exactly like the original.
+			AppId_t appId = m_SteamAppId != 0 ? new AppId_t(m_SteamAppId) : AppId_t.Invalid;
+
+#if !UNITY_EDITOR
+			if (m_SteamAppId == 0) {
+				Debug.LogWarning("[Steamworks.NET] No Steam AppID set on the SteamManager. The RestartAppIfNecessary check is disabled; set the AppID before releasing.", this);
+			}
+#endif
+
+			if (SteamAPI.RestartAppIfNecessary(appId)) {
 				Debug.Log("[Steamworks.NET] Shutting down because RestartAppIfNecessary returned true. Steam will restart the application.");
 
 				Application.Quit();
@@ -145,6 +178,11 @@ public class SteamManager : MonoBehaviour {
 			m_SteamAPIWarningMessageHook = new SteamAPIWarningMessageHook_t(SteamAPIDebugTextHook);
 			SteamClient.SetWarningMessageHook(m_SteamAPIWarningMessageHook);
 		}
+	}
+
+	// [MOD] Runs before any OnDestroy, so late callers of SteamManager.Initialized no longer recreate the manager.
+	protected virtual void OnApplicationQuit() {
+		s_Quitting = true;
 	}
 
 	// OnApplicationQuit gets called too early to shutdown the SteamAPI.

@@ -15,7 +15,7 @@ public class GameOverStart : MonoBehaviour
     [SerializeField] private AsteroidSpawner[] asteroidSpawnerScripts;
 
     [Header("Sistema Particulas")]
-    [Tooltip("Referência ao ParticleSystem que será ativado.")]
+    [Tooltip("Referência ao ParticleSystem que será ativado. Se vazio, usa o ParticleSystem deste objeto (se houver).")]
     [SerializeField] private ParticleSystem Particulas;
 
     [Header("Game Controller")]
@@ -38,6 +38,15 @@ public class GameOverStart : MonoBehaviour
     [Tooltip("Objeto do placar que deve ser escondido ao iniciar novo jogo.")]
     [SerializeField] private GameObject placarRecords;
 
+    // Vários tiros no mesmo frame não podem reiniciar o jogo mais de uma vez
+    private bool reiniciando;
+
+    private void OnEnable()
+    {
+        // O objeto se desativa ao reiniciar; quando voltar a ser ativado (próximo Game Over) o gatilho é liberado
+        reiniciando = false;
+    }
+
     private void Start()
     {
         ValidateReferences();
@@ -45,6 +54,8 @@ public class GameOverStart : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
+        if (reiniciando) return;
+
         if (collision.gameObject.CompareTag("Laser"))
         {
             HandleCollisionWithLaser();
@@ -53,6 +64,8 @@ public class GameOverStart : MonoBehaviour
 
     private void HandleCollisionWithLaser()
     {
+        reiniciando = true;
+
         // Reseta a vida do jogador
         if (playerDano != null)
         {
@@ -60,7 +73,7 @@ public class GameOverStart : MonoBehaviour
         }
         else
         {
-            Debug.LogError("PlayerDano não foi atribuído corretamente no GameOverStart!");
+            Debug.LogError("PlayerDano não foi atribuído corretamente no GameOverStart!", this);
         }
 
         // Reseta o placar atual do jogo
@@ -70,11 +83,14 @@ public class GameOverStart : MonoBehaviour
         }
 
         // Ativa Spawners de Asteroides
-        foreach (var spawner in asteroidSpawnerScripts)
+        if (asteroidSpawnerScripts != null)
         {
-            if (spawner != null)
+            foreach (var spawner in asteroidSpawnerScripts)
             {
-                spawner.enabled = true;
+                if (spawner != null)
+                {
+                    spawner.enabled = true;
+                }
             }
         }
 
@@ -84,10 +100,14 @@ public class GameOverStart : MonoBehaviour
             audioPlayer.PlayRandomMainGameAudio();
         }
 
-        // Ativa sistema de partículas
-        if (GetComponent<ParticleSystem>() != null)
+        // Ativa sistema de partículas (o campo "Particulas" nunca era usado; antes só tocava o do próprio objeto)
+        if (Particulas != null)
         {
-            GetComponent<ParticleSystem>().Play();
+            Particulas.Play();
+        }
+        else if (TryGetComponent(out ParticleSystem particulasProprias))
+        {
+            particulasProprias.Play();
         }
 
         // Habilita MeshRenderer do objeto filho
@@ -100,12 +120,15 @@ public class GameOverStart : MonoBehaviour
         AtivarArmas();
 
         // Ativa objetos inativos
-        foreach (var objInativo in objetosInativos)
+        if (objetosInativos != null)
         {
-            if (objInativo != null)
+            foreach (var objInativo in objetosInativos)
             {
-                objInativo.NotificarInicioDoJogo();
-                objInativo.enabled = true;
+                if (objInativo != null)
+                {
+                    objInativo.NotificarInicioDoJogo();
+                    objInativo.enabled = true;
+                }
             }
         }
 
@@ -116,21 +139,24 @@ public class GameOverStart : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("Placar Records não foi atribuído no Inspector.");
+            Debug.LogWarning("Placar Records não foi atribuído no Inspector.", this);
         }
 
-        // Desativa este script após reiniciar o jogo
+        // Desativa este objeto após reiniciar o jogo
         gameObject.SetActive(false);
     }
 
     private void AtivarArmas()
     {
+        if (armas == null) return;
+
         foreach (var arma in armas)
         {
             if (arma != null)
             {
                 arma.SetActive(true);
                 AtivarMeshRenderersDosFilhos(arma);
+                AtivarCollidersDosFilhos(arma);
 
                 if (arma.TryGetComponent<Inativo>(out Inativo inativoScript))
                 {
@@ -150,27 +176,43 @@ public class GameOverStart : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// O GameOver desativa os BoxColliders de toda a hierarquia da arma, mas só os MeshRenderers
+    /// eram religados aqui. Os colliders dos filhos ficavam desligados para sempre.
+    /// O collider do próprio objeto raiz é ignorado de propósito: quem o religa é o script Inativo.
+    /// </summary>
+    private void AtivarCollidersDosFilhos(GameObject arma)
+    {
+        BoxCollider[] colliders = arma.GetComponentsInChildren<BoxCollider>(true);
+
+        foreach (var col in colliders)
+        {
+            if (col.gameObject != arma)
+                col.enabled = true;
+        }
+    }
+
     private void ValidateReferences()
     {
         if (playerDano == null)
-            Debug.LogWarning("PlayerDano não está atribuído!");
+            Debug.LogWarning("PlayerDano não está atribuído!", this);
 
         if (gameController == null)
-            Debug.LogWarning("GameController não está atribuído!");
+            Debug.LogWarning("GameController não está atribuído!", this);
 
         if (audioPlayer == null)
-            Debug.LogWarning("AudioPlayer não está atribuído!");
+            Debug.LogWarning("AudioPlayer não está atribuído!", this);
 
-        if (asteroidSpawnerScripts.Length == 0)
-            Debug.LogWarning("Nenhum AsteroidSpawner foi atribuído!");
+        if (asteroidSpawnerScripts == null || asteroidSpawnerScripts.Length == 0)
+            Debug.LogWarning("Nenhum AsteroidSpawner foi atribuído!", this);
 
-        if (objetosInativos.Length == 0)
-            Debug.LogWarning("Nenhum objeto inativo foi atribuído!");
+        if (objetosInativos == null || objetosInativos.Length == 0)
+            Debug.LogWarning("Nenhum objeto inativo foi atribuído!", this);
 
-        if (armas.Length == 0)
-            Debug.LogWarning("Nenhuma arma foi atribuída!");
+        if (armas == null || armas.Length == 0)
+            Debug.LogWarning("Nenhuma arma foi atribuída!", this);
 
         if (placarRecords == null)
-            Debug.LogWarning("Placar Records não está atribuído!");
+            Debug.LogWarning("Placar Records não está atribuído!", this);
     }
 }

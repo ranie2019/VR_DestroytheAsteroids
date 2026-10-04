@@ -11,13 +11,25 @@ public class PlacarRecords : MonoBehaviour
     private int pontuacaoFinalPendente = -1;
     private bool aguardandoNome = false;
 
+    private void Awake()
+    {
+        // Só preenche se esquecerem de arrastar no Inspector
+        if (saveRecords == null)
+            saveRecords = FindFirstObjectByType<SaveRecords>(FindObjectsInactive.Include);
+
+        if (pontoController == null)
+            pontoController = FindFirstObjectByType<PontoController>(FindObjectsInactive.Include);
+    }
+
     private void Start()
     {
         if (saveRecords == null)
         {
+            Debug.LogWarning("PlacarRecords: SaveRecords não foi atribuído e não foi encontrado na cena.");
             return;
         }
 
+        // Mantido: funciona mesmo que o SaveRecords esteja inativo (o Start dele não rodaria)
         saveRecords.CarregarRecordsNoPlacar();
     }
 
@@ -29,12 +41,12 @@ public class PlacarRecords : MonoBehaviour
     {
         if (pontoController == null)
         {
+            Debug.LogWarning("PlacarRecords: PontoController não foi atribuído; a pontuação final não foi registrada.");
             return;
         }
 
         pontuacaoFinalPendente = pontoController.GetPontosFinais();
         aguardandoNome = true;
-
     }
 
     /// <summary>
@@ -46,24 +58,20 @@ public class PlacarRecords : MonoBehaviour
     {
         if (saveRecords == null)
         {
+            Debug.LogWarning("PlacarRecords: SaveRecords não foi atribuído; o record não foi salvo.");
             return;
         }
 
-        if (!aguardandoNome)
+        if (!aguardandoNome || pontuacaoFinalPendente < 0)
         {
+            Debug.LogWarning("PlacarRecords: não há pontuação pendente. Chame RegistrarPontuacaoFinal() quando o jogo acabar, antes de confirmar o nome.");
             return;
         }
 
-        if (pontuacaoFinalPendente < 0)
-        {
-            return;
-        }
+        // Nome vazio é tratado pelo SaveRecords (usa o nomePadrao dele)
+        string nomeLimpo = string.IsNullOrWhiteSpace(nomeJogador) ? "" : nomeJogador.Trim();
 
-        if (string.IsNullOrWhiteSpace(nomeJogador))
-            nomeJogador = "Name";
-
-        saveRecords.RegistrarNovoRecord(nomeJogador.Trim(), pontuacaoFinalPendente);
-
+        saveRecords.RegistrarNovoRecord(nomeLimpo, pontuacaoFinalPendente);
 
         pontuacaoFinalPendente = -1;
         aguardandoNome = false;
@@ -76,7 +84,6 @@ public class PlacarRecords : MonoBehaviour
     {
         pontuacaoFinalPendente = -1;
         aguardandoNome = false;
-
     }
 
     /// <summary>

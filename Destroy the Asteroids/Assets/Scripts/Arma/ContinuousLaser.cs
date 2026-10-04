@@ -10,6 +10,9 @@ public class ContinuousLaser : MonoBehaviour
     [SerializeField] private PontoController gameController;
     [SerializeField] private Image energyBar;
 
+    [Tooltip("Se ligado, HandleAsteroidDestruction é chamado uma única vez enquanto o laser continuar apontando para o mesmo asteroide (evita pontuar várias vezes por frame). Desligue se a ideia for causar dano contínuo.")]
+    [SerializeField] private bool chamarDestruicaoUmaVezPorAlvo = true;
+
     [Header("Configurações de Energia")]
     [SerializeField] private float maxEnergy = 100f;
     [SerializeField] private float depletionRate = 10f;
@@ -24,20 +27,33 @@ public class ContinuousLaser : MonoBehaviour
     private bool isRecharging;
     private float currentEnergy;
     private float rechargeTimer;
+    private Collider ultimoAlvoAtingido;
 
-    private readonly int laserStart = 0;
-    private readonly int laserEnd = 1;
+    private const int laserStart = 0;
+    private const int laserEnd = 1;
 
     private void Awake()
     {
-        currentEnergy = maxEnergy;
-        lineRenderer.enabled = false;
+        maxEnergy = Mathf.Max(maxEnergy, 0.01f);
+        rechargeDuration = Mathf.Max(rechargeDuration, 0.01f);
 
-        audioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+        currentEnergy = maxEnergy;
+
+        if (lineRenderer != null)
+        {
+            if (lineRenderer.positionCount < 2)
+                lineRenderer.positionCount = 2;
+
+            lineRenderer.enabled = false;
+        }
+
+        if (!TryGetComponent(out audioSource))
+            audioSource = gameObject.AddComponent<AudioSource>();
+
         audioSource.loop = true;
 
         if (gameController == null)
-            gameController = FindObjectOfType<PontoController>();
+            gameController = FindFirstObjectByType<PontoController>();
 
         UpdateEnergyBar();
     }
@@ -70,13 +86,21 @@ public class ContinuousLaser : MonoBehaviour
             RechargeEnergy();
     }
 
+    private void OnDisable()
+    {
+        DeactivateLaser();
+    }
+
     public void ActivateLaser()
     {
         if (currentEnergy <= 0f) return;
 
         isLaserActive = true;
         isRecharging = false;
-        lineRenderer.enabled = true;
+        rechargeTimer = 0f;
+
+        if (lineRenderer != null)
+            lineRenderer.enabled = true;
 
         if (laserSound != null && !audioSource.isPlaying)
         {
@@ -90,14 +114,19 @@ public class ContinuousLaser : MonoBehaviour
         if (!isLaserActive) return;
 
         isLaserActive = false;
-        lineRenderer.enabled = false;
+        ultimoAlvoAtingido = null;
 
-        if (audioSource.isPlaying)
+        if (lineRenderer != null)
+            lineRenderer.enabled = false;
+
+        if (audioSource != null && audioSource.isPlaying)
             audioSource.Stop();
     }
 
     private void ShootLaser()
     {
+        if (firePoint == null || lineRenderer == null) return;
+
         Vector3 origem = firePoint.position;
         Vector3 direcao = firePoint.forward;
 
@@ -108,11 +137,24 @@ public class ContinuousLaser : MonoBehaviour
             lineRenderer.SetPosition(laserEnd, hit.point);
 
             if (hit.collider.CompareTag("Asteroid"))
-                hit.collider.GetComponent<AsteroidHit>()?.HandleAsteroidDestruction();
+            {
+                if (!chamarDestruicaoUmaVezPorAlvo || hit.collider != ultimoAlvoAtingido)
+                {
+                    ultimoAlvoAtingido = hit.collider;
+
+                    if (hit.collider.TryGetComponent(out AsteroidHit asteroidHit))
+                        asteroidHit.HandleAsteroidDestruction();
+                }
+            }
+            else
+            {
+                ultimoAlvoAtingido = null;
+            }
         }
         else
         {
             lineRenderer.SetPosition(laserEnd, origem + direcao * maxLaserDistance);
+            ultimoAlvoAtingido = null;
         }
     }
 
@@ -122,6 +164,8 @@ public class ContinuousLaser : MonoBehaviour
         if (currentEnergy <= 0f)
         {
             currentEnergy = 0f;
+
+            // Comportamento original mantido: ao zerar, a recarga começa imediatamente
             isRecharging = true;
             rechargeTimer = 0f;
             DeactivateLaser();

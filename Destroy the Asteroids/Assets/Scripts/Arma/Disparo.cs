@@ -1,16 +1,22 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using System.Collections;
 
 public class Disparo : MonoBehaviour
 {
     [Header("Configurações do Audio")]
-    [SerializeField] private AudioClip audio;
+    // Renomeado de "audio" (conflitava com Component.audio); FormerlySerializedAs mantém o valor do Inspector
+    [FormerlySerializedAs("audio")]
+    [SerializeField] private AudioClip somDisparo;
 
     [Header("Configurações da Bala")]
     [SerializeField] private GameObject bulletPrefab;
 
     [Header("Ponto de Spawn da Bala")]
     [SerializeField] private Transform bulletSpawnPoint;
+
+    [Header("Referência Correta do Spawn")]
+    [SerializeField] private Transform spawnReferenciaCorreta;
 
     [Header("Configurações de Disparo")]
     [SerializeField] private float fireRate = 0.2f;
@@ -20,14 +26,15 @@ public class Disparo : MonoBehaviour
     [SerializeField] private float tempoIgnorarColisaoInicial = 0.05f;
     [SerializeField] private Collider[] collidersParaIgnorar;
 
+    [Header("Debug")]
+    [SerializeField] private bool mostrarDebug = false;
+
     private AudioSource audioSource;
     private float nextFireTime = 0f;
 
     private void Awake()
     {
-        audioSource = GetComponent<AudioSource>();
-
-        if (audioSource == null)
+        if (!TryGetComponent(out audioSource))
             audioSource = gameObject.AddComponent<AudioSource>();
 
         audioSource.playOnAwake = false;
@@ -49,20 +56,38 @@ public class Disparo : MonoBehaviour
 
     private void PlayLaserSound()
     {
-        if (audio != null)
-            audioSource.PlayOneShot(audio);
+        if (somDisparo != null)
+            audioSource.PlayOneShot(somDisparo);
     }
 
     private void FireBulletSeguro()
     {
         Physics.SyncTransforms();
 
-        Vector3 spawnPosition = bulletSpawnPoint.position + bulletSpawnPoint.forward * distanciaExtraDoSpawn;
-        Quaternion spawnRotation = bulletSpawnPoint.rotation;
+        Transform spawnBase = spawnReferenciaCorreta != null ? spawnReferenciaCorreta : bulletSpawnPoint;
+
+        Vector3 direcaoDisparo = spawnBase.forward.normalized;
+        Vector3 spawnPosition = spawnBase.position + direcaoDisparo * distanciaExtraDoSpawn;
+        Quaternion spawnRotation = Quaternion.LookRotation(direcaoDisparo, Vector3.up);
+
+        if (mostrarDebug)
+        {
+            Debug.DrawRay(spawnBase.position, direcaoDisparo * 0.5f, Color.green, 1f);
+            Debug.DrawRay(spawnPosition, direcaoDisparo * 0.5f, Color.red, 1f);
+            Debug.Log($"[Disparo] Spawn da bala: {spawnPosition} | Direção: {direcaoDisparo}");
+        }
 
         GameObject bullet = Instantiate(bulletPrefab, spawnPosition, spawnRotation);
 
+        if (bullet.TryGetComponent(out AutoDestroy bulletScript))
+        {
+            bulletScript.DefinirDirecao(direcaoDisparo);
+        }
+
+        // Collider pode estar no próprio objeto ou em um filho do prefab
         Collider bulletCol = bullet.GetComponent<Collider>();
+        if (bulletCol == null)
+            bulletCol = bullet.GetComponentInChildren<Collider>();
 
         if (bulletCol != null && collidersParaIgnorar != null)
         {

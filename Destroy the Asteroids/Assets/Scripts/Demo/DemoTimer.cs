@@ -64,7 +64,7 @@ public class DemoTimer : MonoBehaviour
 
         demoEnded = true;
         enabled = false;
-        SceneManager.LoadScene("Demo");
+        SceneManager.LoadScene("GameOver");
     }
 
     public void StartTimer()

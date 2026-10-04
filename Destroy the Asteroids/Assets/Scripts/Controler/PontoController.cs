@@ -19,19 +19,43 @@ public class PontoController : MonoBehaviour
     private int pontosAtuais = 0;
     private int maiorPontuacao = 0;
 
+    // Há um recorde novo gravado na memória do PlayerPrefs que ainda não foi enviado ao disco
+    private bool recordePendenteDeSalvar = false;
+
     // Mantido apenas para compatibilidade com scripts antigos
     private int ultimoIndiceSalvo = -1;
+
+    private void Awake()
+    {
+        // O recorde é carregado no Awake: se algum script somar pontos antes do Start,
+        // a comparação já usa o recorde real (antes ele valia 0 e podia sobrescrever o recorde salvo).
+        maiorPontuacao = PlayerPrefs.GetInt(chaveRecordeSalvo, 0);
+    }
 
     private void Start()
     {
         if (resetarPontuacaoAoIniciar)
             pontosAtuais = 0;
 
-        maiorPontuacao = PlayerPrefs.GetInt(chaveRecordeSalvo, 0);
-
         AtualizarPlacarUI();
         AtualizarRecordeUI();
+    }
 
+    private void OnApplicationPause(bool pausado)
+    {
+        // No Quest/Android o app pode ser encerrado sem OnApplicationQuit
+        if (pausado)
+            SalvarRecordePendente();
+    }
+
+    private void OnApplicationQuit()
+    {
+        SalvarRecordePendente();
+    }
+
+    private void OnDestroy()
+    {
+        SalvarRecordePendente();
     }
 
     /// <summary>
@@ -39,22 +63,11 @@ public class PontoController : MonoBehaviour
     /// </summary>
     public void AddPontos(int pontos)
     {
-        pontosAtuais += pontos;
-
-        if (pontosAtuais < 0)
-            pontosAtuais = 0;
+        long novaPontuacao = (long)pontosAtuais + pontos;
+        pontosAtuais = (int)System.Math.Clamp(novaPontuacao, 0L, int.MaxValue);
 
         AtualizarPlacarUI();
-
-        if (pontosAtuais > maiorPontuacao)
-        {
-            maiorPontuacao = pontosAtuais;
-            PlayerPrefs.SetInt(chaveRecordeSalvo, maiorPontuacao);
-            PlayerPrefs.Save();
-
-            AtualizarRecordeUI();
-
-        }
+        AtualizarRecordeSeNecessario();
     }
 
     /// <summary>
@@ -63,6 +76,32 @@ public class PontoController : MonoBehaviour
     public void UpdatePlayerScore(int pontos)
     {
         AddPontos(pontos);
+    }
+
+    /// <summary>
+    /// Se a pontuação atual passou do recorde, atualiza o recorde.
+    /// O valor é gravado no PlayerPrefs na hora (outros scripts já conseguem lê-lo), mas o
+    /// PlayerPrefs.Save() (escrita em disco, que pode travar o jogo) só roda em momentos seguros.
+    /// </summary>
+    private void AtualizarRecordeSeNecessario()
+    {
+        if (pontosAtuais > maiorPontuacao)
+        {
+            maiorPontuacao = pontosAtuais;
+            PlayerPrefs.SetInt(chaveRecordeSalvo, maiorPontuacao);
+            recordePendenteDeSalvar = true;
+
+            AtualizarRecordeUI();
+        }
+    }
+
+    private void SalvarRecordePendente()
+    {
+        if (recordePendenteDeSalvar)
+        {
+            PlayerPrefs.Save();
+            recordePendenteDeSalvar = false;
+        }
     }
 
     /// <summary>
@@ -116,16 +155,7 @@ public class PontoController : MonoBehaviour
         pontosAtuais = Mathf.Max(0, novaPontuacao);
 
         AtualizarPlacarUI();
-
-        if (pontosAtuais > maiorPontuacao)
-        {
-            maiorPontuacao = pontosAtuais;
-            PlayerPrefs.SetInt(chaveRecordeSalvo, maiorPontuacao);
-            PlayerPrefs.Save();
-
-            AtualizarRecordeUI();
-        }
-
+        AtualizarRecordeSeNecessario();
     }
 
     /// <summary>
@@ -135,7 +165,6 @@ public class PontoController : MonoBehaviour
     {
         pontosAtuais = 0;
         AtualizarPlacarUI();
-
     }
 
     /// <summary>
@@ -148,9 +177,9 @@ public class PontoController : MonoBehaviour
         maiorPontuacao = 0;
         PlayerPrefs.SetInt(chaveRecordeSalvo, 0);
         PlayerPrefs.Save();
+        recordePendenteDeSalvar = false;
 
         AtualizarRecordeUI();
-
     }
 
     /// <summary>
@@ -160,16 +189,17 @@ public class PontoController : MonoBehaviour
     {
         AtualizarPlacarUI();
         AtualizarRecordeUI();
-
     }
 
     /// <summary>
-    /// Mantido só para compatibilidade com scripts antigos.
-    /// No sistema novo ele não controla mais o ranking.
+    /// Chamado no Game Over (compatibilidade com scripts antigos).
+    /// No sistema novo ele não controla mais o ranking, mas aproveita o momento
+    /// para gravar em disco um recorde novo que ainda esteja pendente.
     /// </summary>
     public void PlacarOffline()
     {
         ultimoIndiceSalvo = -1;
+        SalvarRecordePendente();
     }
 
     /// <summary>

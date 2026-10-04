@@ -6,7 +6,7 @@ using System.Collections.Generic;
 
 public class MunicaoLimite : MonoBehaviour
 {
-    [Header("Configura��es de Muni��o")]
+    [Header("Configurações de Munição")]
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private List<Transform> bulletSpawnPoints;
     [SerializeField] private float bulletSpeed = 20f;
@@ -14,7 +14,7 @@ public class MunicaoLimite : MonoBehaviour
     [SerializeField] private float tempoRecarga = 5f;
     [SerializeField] private TMP_Text municaoText;
 
-    [Header("Configura��es de �udio")]
+    [Header("Configurações de Áudio")]
     [SerializeField] private AudioClip disparoSFX;
     [SerializeField] private int audioSourcePoolSize = 5;
 
@@ -26,7 +26,10 @@ public class MunicaoLimite : MonoBehaviour
 
     private void OnEnable()
     {
-        dispararAction = new InputAction(type: InputActionType.Button, binding: "<Mouse>/leftButton");
+        // Cria a action uma única vez e reutiliza nas reativações
+        if (dispararAction == null)
+            dispararAction = new InputAction(type: InputActionType.Button, binding: "<Mouse>/leftButton");
+
         dispararAction.Enable();
     }
 
@@ -39,7 +42,7 @@ public class MunicaoLimite : MonoBehaviour
 
     private void Update()
     {
-        if (dispararAction.WasPressedThisFrame() && !recarregando)
+        if (dispararAction != null && dispararAction.WasPressedThisFrame() && !recarregando)
         {
             Disparar();
         }
@@ -64,29 +67,37 @@ public class MunicaoLimite : MonoBehaviour
 
     public void Disparar()
     {
-        if (municaoAtual > 0)
+        if (municaoAtual <= 0 || bulletPrefab == null || bulletSpawnPoints == null)
+            return;
+
+        foreach (Transform spawnPoint in bulletSpawnPoints)
         {
-            foreach (Transform spawnPoint in bulletSpawnPoints)
+            if (spawnPoint != null)
             {
-                if (spawnPoint != null)
+                GameObject bullet = Instantiate(bulletPrefab, spawnPoint.position, spawnPoint.rotation);
+
+                // Mesma direção para balas baseadas em AutoDestroy
+                if (bullet.TryGetComponent(out AutoDestroy autoDestroy))
                 {
-                    GameObject bullet = Instantiate(bulletPrefab, spawnPoint.position, spawnPoint.rotation);
-                    Rigidbody bulletRigidbody = bullet.GetComponent<Rigidbody>();
-                    if (bulletRigidbody != null)
-                    {
-                        bulletRigidbody.linearVelocity = spawnPoint.forward * bulletSpeed;
-                    }
+                    autoDestroy.DefinirDirecao(spawnPoint.forward);
+                }
+
+                // Velocidade inicial (balas com script próprio de movimento podem sobrescrever)
+                if (bullet.TryGetComponent(out Rigidbody bulletRigidbody) && !bulletRigidbody.isKinematic)
+                {
+                    bulletRigidbody.linearVelocity = spawnPoint.forward * bulletSpeed;
                 }
             }
-            PlayDisparoSFX();
-            municaoAtual--;
-            AtualizarTextoMunicao();
         }
+
+        PlayDisparoSFX();
+        municaoAtual--;
+        AtualizarTextoMunicao();
     }
 
     private void PlayDisparoSFX()
     {
-        if (disparoSFX != null && audioSourcePool.Count > 0)
+        if (disparoSFX != null && audioSourcePool != null && audioSourcePool.Count > 0)
         {
             AudioSource currentSource = audioSourcePool[currentAudioSourceIndex];
             currentSource.Play();
@@ -121,6 +132,19 @@ public class MunicaoLimite : MonoBehaviour
 
     private void OnDisable()
     {
-        dispararAction.Disable();
+        if (dispararAction != null)
+            dispararAction.Disable();
+
+        // A corrotina de recarga é interrompida ao desativar; sem isso "recarregando" ficaria true para sempre
+        recarregando = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (dispararAction != null)
+        {
+            dispararAction.Dispose();
+            dispararAction = null;
+        }
     }
 }

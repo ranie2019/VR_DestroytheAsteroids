@@ -14,15 +14,21 @@ public class Inativo : MonoBehaviour
     [Tooltip("Se true, trava também o Rigidbody enquanto estiver inativo.")]
     [SerializeField] private bool travarRigidbody = true;
 
+    [Header("Filhos")]
+    [Tooltip("Se true, ao ativar só reativa os filhos que estavam ativos no início. Se false, reativa todos (comportamento antigo).")]
+    [SerializeField] private bool restaurarEstadoOriginalDosFilhos = true;
+
     private bool jogoFinalizado = false;
     private bool jogoIniciado = false;
     private float spawnTimer;
     private bool contagemEmAndamento = false;
+    private Coroutine contagemCoroutine;
 
     private MeshRenderer meshRenderer;
     private BoxCollider boxCollider;
     private Canvas canvasFilho;
     private Transform[] filhos;
+    private bool[] estadoOriginalFilhos;
 
     [Header("Configuração de Áudio")]
     [Tooltip("Áudio reproduzido quando o tempo de inatividade chega a zero.")]
@@ -54,15 +60,29 @@ public class Inativo : MonoBehaviour
         AplicarTravamentoTotal();
     }
 
+    private void OnDisable()
+    {
+        // Corrotinas param quando o objeto é desativado; sem isso a contagem ficaria "presa"
+        PararContagem();
+    }
+
     private void InicializarComponentes()
     {
         meshRenderer = GetComponent<MeshRenderer>();
         boxCollider = GetComponent<BoxCollider>();
         canvasFilho = GetComponentInChildren<Canvas>(true);
-        audioSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+
+        if (!TryGetComponent(out audioSource))
+            audioSource = gameObject.AddComponent<AudioSource>();
+
         rb = GetComponent<Rigidbody>();
 
         filhos = GetComponentsInChildren<Transform>(true);
+
+        // Guarda o estado original ANTES de desativar
+        estadoOriginalFilhos = new bool[filhos.Length];
+        for (int i = 0; i < filhos.Length; i++)
+            estadoOriginalFilhos[i] = filhos[i].gameObject.activeSelf;
     }
 
     private void DesativarObjetos()
@@ -71,10 +91,10 @@ public class Inativo : MonoBehaviour
         if (boxCollider != null) boxCollider.enabled = false;
         if (canvasFilho != null) canvasFilho.enabled = false;
 
-        foreach (var filho in filhos)
+        for (int i = 0; i < filhos.Length; i++)
         {
-            if (filho != transform)
-                filho.gameObject.SetActive(false);
+            if (filhos[i] != transform)
+                filhos[i].gameObject.SetActive(false);
         }
     }
 
@@ -84,10 +104,12 @@ public class Inativo : MonoBehaviour
         if (boxCollider != null) boxCollider.enabled = true;
         if (canvasFilho != null) canvasFilho.enabled = true;
 
-        foreach (var filho in filhos)
+        for (int i = 0; i < filhos.Length; i++)
         {
-            if (filho != transform)
-                filho.gameObject.SetActive(true);
+            if (filhos[i] == transform) continue;
+
+            bool ativar = restaurarEstadoOriginalDosFilhos ? estadoOriginalFilhos[i] : true;
+            filhos[i].gameObject.SetActive(ativar);
         }
 
         LiberarTravamentoTotal();
@@ -155,7 +177,18 @@ public class Inativo : MonoBehaviour
 
         contagemEmAndamento = true;
         spawnTimer = tempoDeInatividade;
-        StartCoroutine(ContagemRegressiva());
+        contagemCoroutine = StartCoroutine(ContagemRegressiva());
+    }
+
+    private void PararContagem()
+    {
+        if (contagemCoroutine != null)
+        {
+            StopCoroutine(contagemCoroutine);
+            contagemCoroutine = null;
+        }
+
+        contagemEmAndamento = false;
     }
 
     private IEnumerator ContagemRegressiva()
@@ -172,6 +205,7 @@ public class Inativo : MonoBehaviour
         }
 
         contagemEmAndamento = false;
+        contagemCoroutine = null;
     }
 
     private void PlayActivationSound()
@@ -191,12 +225,14 @@ public class Inativo : MonoBehaviour
     public void CongelarTempoDeInatividade()
     {
         jogoFinalizado = true;
+        PararContagem();
         AplicarTravamentoTotal();
     }
 
     public void ReiniciarTempoDeInatividade()
     {
         jogoFinalizado = false;
+        PararContagem();
         AplicarTravamentoTotal();
         IniciarContagem();
     }
@@ -204,7 +240,7 @@ public class Inativo : MonoBehaviour
     public void GameOverStart()
     {
         jogoFinalizado = false;
-        contagemEmAndamento = false;
+        PararContagem();
         AplicarTravamentoTotal();
         IniciarContagem();
     }

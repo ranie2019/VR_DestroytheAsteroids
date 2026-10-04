@@ -30,31 +30,55 @@ public class DroneUfo : MonoBehaviour
     [Tooltip("Número máximo de tentativas para achar um ponto melhor.")]
     public int maxTentativasEscolha = 10;
 
+    // Intervalo (s) entre novas tentativas de herdar pontos quando o drone ainda está sem caminho
+    private const float IntervaloNovaTentativaPontos = 1f;
+
     private int indiceAtual = -1;
     private Transform alvo;
+    private float proximaTentativaPontos;
 
     // Cache global: se um Drone tiver pontos preenchidos, os clones usam.
     private static Transform[] pontosCache;
 
-    void Awake()
+    // Com "Enter Play Mode" sem recarregar o domínio, os estáticos não são zerados sozinhos
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetarEstaticos()
+    {
+        pontosCache = null;
+    }
+
+    private void Awake()
     {
         PrepararPontosSePrecisar();
     }
 
-    void OnEnable()
+    private void OnEnable()
     {
         PrepararPontosSePrecisar();
     }
 
-    void Start()
+    private void Start()
     {
         if (pontos != null && pontos.Length > 0)
             EscolherNovoAlvo();
     }
 
-    void Update()
+    private void Update()
     {
-        if (pontos == null || pontos.Length == 0) return;
+        if (pontos == null || pontos.Length == 0)
+        {
+            // Se o caminho ainda não existia quando o drone nasceu, tenta de novo de tempos em tempos
+            if (autoHerdarPontos && Time.time >= proximaTentativaPontos)
+            {
+                proximaTentativaPontos = Time.time + IntervaloNovaTentativaPontos;
+                PrepararPontosSePrecisar();
+
+                if (pontos != null && pontos.Length > 0)
+                    EscolherNovoAlvo();
+            }
+
+            return;
+        }
 
         if (alvo == null)
         {
@@ -89,7 +113,8 @@ public class DroneUfo : MonoBehaviour
         if (rotacionarParaDirecao && direcao.sqrMagnitude > 0.0001f)
         {
             Quaternion rot = Quaternion.LookRotation(direcao.normalized, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, rot, velocidadeRotacao * Time.deltaTime);
+            float fator = Mathf.Clamp01(velocidadeRotacao * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, rot, fator);
         }
     }
 
@@ -113,8 +138,17 @@ public class DroneUfo : MonoBehaviour
         }
 
         // 2) Tenta copiar de outro DroneUfo na cena que tenha pontos
-        var outro = FindObjectsOfType<DroneUfo>(true)
-            .FirstOrDefault(d => d != this && TemPontosValidos(d.pontos));
+        var outros = FindObjectsByType<DroneUfo>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        DroneUfo outro = null;
+
+        for (int i = 0; i < outros.Length; i++)
+        {
+            if (outros[i] != this && TemPontosValidos(outros[i].pontos))
+            {
+                outro = outros[i];
+                break;
+            }
+        }
 
         if (outro != null)
         {
@@ -166,7 +200,9 @@ public class DroneUfo : MonoBehaviour
         Transform melhorPonto = null;
         int melhorIndice = -1;
 
-        for (int tentativa = 0; tentativa < maxTentativasEscolha; tentativa++)
+        int tentativas = Mathf.Max(1, maxTentativasEscolha);
+
+        for (int tentativa = 0; tentativa < tentativas; tentativa++)
         {
             int novoIndice = Random.Range(0, pontos.Length);
 
@@ -194,6 +230,21 @@ public class DroneUfo : MonoBehaviour
             }
         }
 
+        // Se todas as tentativas foram descartadas (sorteou sempre o mesmo ponto ou pontos nulos),
+        // pega o primeiro ponto válido em vez de ficar sem alvo
+        if (melhorPonto == null)
+        {
+            for (int i = 0; i < pontos.Length; i++)
+            {
+                if (pontos[i] == null) continue;
+                if (evitarRepetirMesmoPonto && pontos.Length > 1 && i == indiceAtual) continue;
+
+                melhorPonto = pontos[i];
+                melhorIndice = i;
+                break;
+            }
+        }
+
         if (melhorPonto != null)
         {
             indiceAtual = melhorIndice;
@@ -211,5 +262,14 @@ public class DroneUfo : MonoBehaviour
             pontosCache = pontos;
             EscolherNovoAlvo();
         }
+    }
+
+    private void OnValidate()
+    {
+        velocidade = Mathf.Max(velocidade, 0f);
+        distanciaParaChegar = Mathf.Max(distanciaParaChegar, 0.01f);
+        velocidadeRotacao = Mathf.Max(velocidadeRotacao, 0f);
+        distanciaMinimaNovoAlvo = Mathf.Max(distanciaMinimaNovoAlvo, 0f);
+        maxTentativasEscolha = Mathf.Max(maxTentativasEscolha, 1);
     }
 }

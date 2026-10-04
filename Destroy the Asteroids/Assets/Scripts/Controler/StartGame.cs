@@ -1,6 +1,5 @@
 using UnityEngine;
-using TMPro;
-using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 public class StartGame : MonoBehaviour
 {
@@ -11,7 +10,10 @@ public class StartGame : MonoBehaviour
     [SerializeField] private AsteroidSpawner[] asteroidSpawnerScripts;
 
     [Header("Particle System")]
-    [SerializeField] private ParticleSystem particleSystem;
+    // Renomeado: "particleSystem" escondia a propriedade antiga Component.particleSystem.
+    // FormerlySerializedAs mantém a referência já atribuída no Inspector.
+    [FormerlySerializedAs("particleSystem")]
+    [SerializeField] private ParticleSystem particulas;
 
     [Header("Game Controller")]
     [SerializeField] private PontoController pontoController;
@@ -25,8 +27,18 @@ public class StartGame : MonoBehaviour
     [Header("Cronômetro")]
     [SerializeField] private DemoTimer demoTimer;
 
+    // Vários tiros no mesmo frame não podem iniciar o jogo mais de uma vez
+    private bool iniciando;
+
+    private void OnEnable()
+    {
+        iniciando = false;
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
+        if (iniciando) return;
+
         if (collision.gameObject.CompareTag("Laser"))
         {
             HandleCollisionWithLaser();
@@ -35,6 +47,8 @@ public class StartGame : MonoBehaviour
 
     private void HandleCollisionWithLaser()
     {
+        iniciando = true;
+
         if (asteroidSpawnerScripts != null && asteroidSpawnerScripts.Length > 0)
         {
             foreach (var spawner in asteroidSpawnerScripts)
@@ -51,9 +65,9 @@ public class StartGame : MonoBehaviour
             audioPlayer.PlayRandomMainGameAudio();
         }
 
-        if (particleSystem != null)
+        if (particulas != null)
         {
-            particleSystem.Play();
+            particulas.Play();
         }
 
         if (childMeshRenderer != null)

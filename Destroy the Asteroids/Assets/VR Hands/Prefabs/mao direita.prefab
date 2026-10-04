@@ -16,12 +16,12 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.09
+      value: 0.08999999
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.09
+      value: 0.08999999
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
@@ -51,12 +51,12 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 36d6ee8c0a30e7b4a9ea077951dd8e94,
         type: 3}
@@ -201,30 +201,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 27e10a0f50612604482d63fafeee4dc6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MaoAnimacao
-  animator: {fileID: 1656017441699459592}
-  paramMaoSegurar: mao
-  paramAtirar: atirar
-  gripPress:
-    m_UseReference: 1
-    m_Action:
-      m_Name: Grip Press
-      m_Type: 0
-      m_ExpectedControlType: 
-      m_Id: e0f9fc19-0420-4b5c-8dee-e6cd40b4ea2e
-      m_Processors: 
-      m_Interactions: 
-      m_SingletonActionBindings: []
-      m_Flags: 0
-    m_Reference: {fileID: 0}
-  triggerPress:
-    m_UseReference: 1
-    m_Action:
-      m_Name: Trigger Press
-      m_Type: 0
-      m_ExpectedControlType: 
-      m_Id: 3f55792e-5a15-4ea0-b844-7835b7b42083
-      m_Processors: 
-      m_Interactions: 
-      m_SingletonActionBindings: []
-      m_Flags: 0
-    m_Reference: {fileID: 0}
+  lado: 1
+  parametroPegar: mao
+  parametroAtirar: atirar
+  limiarGrip: 0.1
+  limiarTrigger: 0.1
+  exigirPegarParaAtirar: 1

@@ -33,6 +33,17 @@ public class GameOver : MonoBehaviour
     [Header("Teclado")]
     [SerializeField] private GameObject teclado; // Referência ao Teclado, que será ativado
 
+    [Header("Posições no Game Over")]
+    [SerializeField] private Vector3 posicaoTeclado = new Vector3(0f, 2.88f, 3.69f);
+    [SerializeField] private Vector3 posicaoRecord = new Vector3(-5.2f, 3.5f, 5.1f);
+
+    [Header("Referências opcionais (se vazias, são buscadas na cena)")]
+    [SerializeField] private PontoController pontoController;
+    [SerializeField] private PlacarRecords placarRecords;
+
+    // Vários asteroides podem colidir no mesmo frame; o Game Over só pode rodar uma vez
+    private int ultimoFrameGameOver = -1;
+
     private void OnCollisionEnter(Collision collision)
     {
         if (collision.gameObject.CompareTag(asteroidTag))
@@ -43,6 +54,11 @@ public class GameOver : MonoBehaviour
 
     private void HandleGameOver(Collision collision)
     {
+        if (ultimoFrameGameOver == Time.frameCount)
+            return;
+
+        ultimoFrameGameOver = Time.frameCount;
+
         FreezeInativoScripts();
         FreezeSpawners();
         ShowGameOverUI();
@@ -54,20 +70,42 @@ public class GameOver : MonoBehaviour
         PlayGameOverAudio();
         AtivarTeclado();
         AtivarRecord();
-        FindObjectOfType<PontoController>()?.PlacarOffline();
-        FindObjectOfType<PlacarRecords>()?.RegistrarPontuacaoFinal();
+        RegistrarPlacar();
+    }
+
+    private void RegistrarPlacar()
+    {
+        PontoController ponto = pontoController != null
+            ? pontoController
+            : FindFirstObjectByType<PontoController>();
+
+        if (ponto != null)
+            ponto.PlacarOffline();
+
+        PlacarRecords placar = placarRecords != null
+            ? placarRecords
+            : FindFirstObjectByType<PlacarRecords>();
+
+        if (placar != null)
+            placar.RegistrarPontuacaoFinal();
     }
 
     private void FreezeInativoScripts()
     {
+        if (inativoScripts == null) return;
+
         foreach (var inativo in inativoScripts)
         {
-            inativo?.CongelarTempoDeInatividade();
+            // Checagem explícita: "?." ignora a verificação de objeto destruído do Unity
+            if (inativo != null)
+                inativo.CongelarTempoDeInatividade();
         }
     }
 
     private void FreezeSpawners()
     {
+        if (asteroidSpawnerScripts == null) return;
+
         foreach (var spawner in asteroidSpawnerScripts)
         {
             if (spawner != null)
@@ -84,7 +122,7 @@ public class GameOver : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("GameOver UI não está atribuído.");
+            Debug.LogWarning("GameOver UI não está atribuído.", this);
         }
     }
 
@@ -98,19 +136,22 @@ public class GameOver : MonoBehaviour
 
     private void ActivateParticleSystems()
     {
-        if (objectToDisableMeshRenderer != null)
-        {
-            Vector3 position = objectToDisableMeshRenderer.transform.position;
-            Quaternion rotation = objectToDisableMeshRenderer.transform.rotation;
+        if (objectToDisableMeshRenderer == null || particleSystemPrefabs == null) return;
 
-            foreach (var prefab in particleSystemPrefabs)
+        Vector3 position = objectToDisableMeshRenderer.transform.position;
+        Quaternion rotation = objectToDisableMeshRenderer.transform.rotation;
+
+        foreach (var prefab in particleSystemPrefabs)
+        {
+            if (prefab != null)
             {
-                if (prefab != null)
-                {
-                    ParticleSystem particleClone = Instantiate(prefab, position, rotation);
-                    particleClone.Play();
-                    Destroy(particleClone.gameObject, particleClone.main.duration);
-                }
+                ParticleSystem particleClone = Instantiate(prefab, position, rotation);
+                particleClone.Play();
+
+                // Duração + vida das partículas, para não cortar as últimas partículas emitidas
+                ParticleSystem.MainModule main = particleClone.main;
+                float tempoTotal = main.duration + main.startLifetime.constantMax;
+                Destroy(particleClone.gameObject, tempoTotal);
             }
         }
     }
@@ -129,6 +170,8 @@ public class GameOver : MonoBehaviour
 
     private void DisableWeapons()
     {
+        if (weaponObjects == null) return;
+
         foreach (var weapon in weaponObjects)
         {
             if (weapon != null)
@@ -179,12 +222,12 @@ public class GameOver : MonoBehaviour
         if (teclado != null)
         {
             teclado.SetActive(true);
-            teclado.transform.position = new Vector3(0f, 2.88f, 3.69f); // Ajuste conforme necessário
+            teclado.transform.position = posicaoTeclado;
             Debug.Log("Teclado ativado e reposicionado no Game Over");
         }
         else
         {
-            Debug.LogWarning("Teclado não está atribuído.");
+            Debug.LogWarning("Teclado não está atribuído.", this);
         }
     }
 
@@ -193,11 +236,11 @@ public class GameOver : MonoBehaviour
         if (record != null)
         {
             record.SetActive(true);
-            record.transform.position = new Vector3(-5.2f, 3.5f, 5.1f); // Nova posição no Game Over
+            record.transform.position = posicaoRecord;
         }
         else
         {
-            Debug.LogWarning("Record não está atribuído.");
+            Debug.LogWarning("Record não está atribuído.", this);
         }
     }
 }

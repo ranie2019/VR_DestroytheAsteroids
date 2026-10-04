@@ -1,21 +1,27 @@
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using System.Collections;
 
 public class ReturnGun : MonoBehaviour
 {
-    [Header("Configura��es de Posi��o Original")]
-    [Tooltip("Posi��o e rota��o originais da arma.")]
-    [SerializeField] private Pose originPose;
-
-    [Tooltip("Tempo de transi��o para retornar � posi��o original.")]
+    [Header("Configurações de Posição Original")]
+    [Tooltip("Tempo de transição para retornar à posição original.")]
     [SerializeField] private float returnDuration = 0.5f;
 
-    private UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable grabInteractable;
+    // Posição e rotação originais da arma, salvas no Awake
+    // (antes era SerializeField, mas o valor do Inspector era sempre sobrescrito)
+    private Pose originPose;
+
+    private XRGrabInteractable grabInteractable;
+    private Rigidbody rb;
+    private Coroutine retornoCoroutine;
+    private readonly WaitForFixedUpdate esperaFixedUpdate = new WaitForFixedUpdate();
 
     private void Awake()
     {
         InitializeGrabInteractable();
+        rb = GetComponent<Rigidbody>();
         SaveOriginalPose();
     }
 
@@ -27,6 +33,7 @@ public class ReturnGun : MonoBehaviour
     private void OnDisable()
     {
         UnregisterEventListeners();
+        PararRetorno();
     }
 
     /// <summary>
@@ -34,11 +41,11 @@ public class ReturnGun : MonoBehaviour
     /// </summary>
     private void InitializeGrabInteractable()
     {
-        grabInteractable = GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
+        grabInteractable = GetComponent<XRGrabInteractable>();
     }
 
     /// <summary>
-    /// Salva a posi��o e rota��o originais da arma.
+    /// Salva a posição e rotação originais da arma.
     /// </summary>
     private void SaveOriginalPose()
     {
@@ -47,7 +54,7 @@ public class ReturnGun : MonoBehaviour
     }
 
     /// <summary>
-    /// Registra os listeners para os eventos necess�rios.
+    /// Registra os listeners para os eventos necessários.
     /// </summary>
     private void RegisterEventListeners()
     {
@@ -71,58 +78,84 @@ public class ReturnGun : MonoBehaviour
     }
 
     /// <summary>
-    /// Chamado quando a arma � pega pelo jogador.
+    /// Chamado quando a arma é pega pelo jogador.
     /// </summary>
-    /// <param name="arg0">Argumentos do evento de intera��o.</param>
     private void OnGunGrabbed(SelectEnterEventArgs arg0)
     {
-        Rigidbody rb = GetComponent<Rigidbody>();
+        // Se pegar a arma durante o retorno, cancela a transição para não brigar com a mão
+        PararRetorno();
+
         if (rb != null)
         {
-            rb.isKinematic = false; // Ativar f�sica ao pegar
+            rb.isKinematic = false; // Ativar física ao pegar
         }
     }
 
     /// <summary>
-    /// Chamado quando a arma � solta pelo jogador.
+    /// Chamado quando a arma é solta pelo jogador.
     /// </summary>
-    /// <param name="arg0">Argumentos do evento de soltura.</param>
     private void OnGunReleased(SelectExitEventArgs arg0)
     {
-        StartCoroutine(SmoothResetToOriginalPose());
+        // Se ainda estiver sendo segurada por outra mão/interactor, não retorna
+        if (grabInteractable != null && grabInteractable.isSelected)
+            return;
+
+        PararRetorno();
+        retornoCoroutine = StartCoroutine(SmoothResetToOriginalPose());
+    }
+
+    private void PararRetorno()
+    {
+        if (retornoCoroutine != null)
+        {
+            StopCoroutine(retornoCoroutine);
+            retornoCoroutine = null;
+        }
     }
 
     /// <summary>
-    /// Retorna a arma suavemente � posi��o e rota��o originais.
+    /// Retorna a arma suavemente à posição e rotação originais.
     /// </summary>
     private IEnumerator SmoothResetToOriginalPose()
     {
-        Rigidbody rb = GetComponent<Rigidbody>();
+        float duration = Mathf.Max(returnDuration, 0.01f);
         float elapsedTime = 0f;
 
         Vector3 startPosition = transform.position;
         Quaternion startRotation = transform.rotation;
 
-        while (elapsedTime < returnDuration)
+        if (rb != null)
         {
-            elapsedTime += Time.deltaTime;
-            float t = elapsedTime / returnDuration;
+            // Zera a velocidade antes de virar kinematic (evita warning e deslize residual)
+            if (!rb.isKinematic)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+
+            rb.isKinematic = true; // Evitar interferências físicas durante a transição
+        }
+
+        while (elapsedTime < duration)
+        {
+            // Com Rigidbody, o movimento acontece no passo de física (sem jitter)
+            elapsedTime += rb != null ? Time.fixedDeltaTime : Time.deltaTime;
+            float t = Mathf.Clamp01(elapsedTime / duration);
 
             Vector3 newPosition = Vector3.Lerp(startPosition, originPose.position, t);
-            Quaternion newRotation = Quaternion.Lerp(startRotation, originPose.rotation, t);
+            Quaternion newRotation = Quaternion.Slerp(startRotation, originPose.rotation, t);
 
             if (rb != null)
             {
-                rb.isKinematic = true; // Evitar interfer�ncias f�sicas durante a transi��o
                 rb.MovePosition(newPosition);
                 rb.MoveRotation(newRotation);
+                yield return esperaFixedUpdate;
             }
             else
             {
                 transform.SetPositionAndRotation(newPosition, newRotation);
+                yield return null;
             }
-
-            yield return null;
         }
 
         // Certificar que o objeto termina na pose correta
@@ -135,5 +168,7 @@ public class ReturnGun : MonoBehaviour
         {
             transform.SetPositionAndRotation(originPose.position, originPose.rotation);
         }
+
+        retornoCoroutine = null;
     }
 }

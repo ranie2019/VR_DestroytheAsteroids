@@ -65,7 +65,7 @@ public class NaveMae : MonoBehaviour
     private Quaternion[] rotInicialEsq;
     private Quaternion[] rotInicialDir;
 
-    // NOVO: direção real usada no movimento
+    // Direção real usada no movimento
     private Vector3 direcaoMovimentoAtual;
 
     void Awake()
@@ -95,7 +95,11 @@ public class NaveMae : MonoBehaviour
 
     void Update()
     {
-        if (pontos == null || pontos.Length == 0 || pontos[indice] == null)
+        if (pontos == null || pontos.Length == 0)
+            return;
+
+        // Garante índice válido e pula pontos que foram destruídos/esvaziados (antes a nave travava neles)
+        if (!GarantirPontoValido())
             return;
 
         // ===== MOVIMENTO =====
@@ -104,7 +108,7 @@ public class NaveMae : MonoBehaviour
         Vector3 vetorParaAlvo = alvoAtual - pos;
         float dist = vetorParaAlvo.magnitude;
 
-        // índice do próximo ponto (para antecipar a curva)
+        // Índice do próximo ponto (para antecipar a curva)
         int proximoIndice = (indice + 1) % pontos.Length;
         Vector3 direcaoDesejada;
 
@@ -121,14 +125,20 @@ public class NaveMae : MonoBehaviour
         // Quando estiver perto do ponto atual, mistura a direção do ponto atual com a do próximo trecho
         if (pontos.Length > 1 && dist <= distanciaAntecipacaoCurva && pontos[proximoIndice] != null)
         {
-            Vector3 dirTrechoAtual = vetorParaAlvo.sqrMagnitude > 0.0001f ? vetorParaAlvo.normalized : direcaoDesejada;
-            Vector3 dirProximoTrecho = (pontos[proximoIndice].position - alvoAtual).normalized;
+            Vector3 trechoSeguinte = pontos[proximoIndice].position - alvoAtual;
 
-            // blend = 0 longe da curva / blend = 1 perto do ponto
-            float blend = 1f - Mathf.InverseLerp(distanciaParaTrocar, distanciaAntecipacaoCurva, dist);
-            blend = Mathf.Clamp01(blend);
+            // Se dois pontos estão na mesma posição o trecho é zero: não dá para misturar (evita NaN no Slerp)
+            if (trechoSeguinte.sqrMagnitude > 0.0001f)
+            {
+                Vector3 dirTrechoAtual = vetorParaAlvo.sqrMagnitude > 0.0001f ? vetorParaAlvo.normalized : direcaoDesejada;
+                Vector3 dirProximoTrecho = trechoSeguinte.normalized;
 
-            direcaoDesejada = Vector3.Slerp(dirTrechoAtual, dirProximoTrecho, blend).normalized;
+                // blend = 0 longe da curva / blend = 1 perto do ponto
+                float blend = 1f - Mathf.InverseLerp(distanciaParaTrocar, distanciaAntecipacaoCurva, dist);
+                blend = Mathf.Clamp01(blend);
+
+                direcaoDesejada = Vector3.Slerp(dirTrechoAtual, dirProximoTrecho, blend).normalized;
+            }
         }
 
         // ===== SUAVIZAÇÃO REAL DA DIREÇÃO DE MOVIMENTO =====
@@ -180,16 +190,18 @@ public class NaveMae : MonoBehaviour
         {
             Quaternion look = Quaternion.LookRotation(direcaoMovimentoAtual, Vector3.up);
 
-            Quaternion correcaoModelo =
-                Quaternion.Inverse(
-                    Quaternion.LookRotation(modeloForwardLocal.normalized, modeloUpLocal.normalized)
-                );
+            // Evita LookRotation com vetor zero se os campos do Inspector forem zerados
+            Vector3 fwdModelo = modeloForwardLocal.sqrMagnitude > 0.0001f ? modeloForwardLocal.normalized : Vector3.forward;
+            Vector3 upModelo = modeloUpLocal.sqrMagnitude > 0.0001f ? modeloUpLocal.normalized : Vector3.up;
+
+            Quaternion correcaoModelo = Quaternion.Inverse(Quaternion.LookRotation(fwdModelo, upModelo));
 
             Quaternion rotFinal = look * correcaoModelo;
-            visual.rotation = Quaternion.Slerp(visual.rotation, rotFinal, velocidadeRotacao * Time.deltaTime);
+            float fator = Mathf.Clamp01(velocidadeRotacao * Time.deltaTime);
+            visual.rotation = Quaternion.Slerp(visual.rotation, rotFinal, fator);
         }
 
-        // ===== BARBATANAS (NÃO ALTERADO) =====
+        // ===== BARBATANAS (lógica original) =====
         float t = Time.time * frequencia;
         AnimarLado(pasEsquerda, rotInicialEsq, t, invert: false);
         AnimarLado(pasDireita, rotInicialDir, t, invert: inverterDireita);
@@ -197,6 +209,28 @@ public class NaveMae : MonoBehaviour
         // ===== ROTAÇÃO EIXO Z (APENAS NOS 2 OBJETOS) =====
         GirarNoEixoZ(objetoRotacaoZ1);
         GirarNoEixoZ(objetoRotacaoZ2);
+    }
+
+    // Retorna false se não existe nenhum ponto utilizável
+    private bool GarantirPontoValido()
+    {
+        if (indice < 0 || indice >= pontos.Length)
+            indice = 0;
+
+        if (pontos[indice] != null)
+            return true;
+
+        for (int i = 1; i < pontos.Length; i++)
+        {
+            int candidato = (indice + i) % pontos.Length;
+            if (pontos[candidato] != null)
+            {
+                indice = candidato;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void SpawnarNoPonto1()
@@ -240,7 +274,13 @@ public class NaveMae : MonoBehaviour
     {
         if (pas == null || rotIni == null) return;
 
-        for (int i = 0; i < pas.Length; i++)
+        // Se o array foi redimensionado depois do Awake, não estoura o índice
+        int total = Mathf.Min(pas.Length, rotIni.Length);
+
+        // Normaliza o eixo uma vez só (antes era recalculado a cada pá)
+        Vector3 eixo = eixoLocalRotacao.sqrMagnitude > 0.0001f ? eixoLocalRotacao.normalized : Vector3.right;
+
+        for (int i = 0; i < total; i++)
         {
             var p = pas[i];
             if (!p) continue;
@@ -251,7 +291,7 @@ public class NaveMae : MonoBehaviour
             float ang = s * anguloMax;
             if (invert) ang = -ang;
 
-            Quaternion rotAlvo = rotIni[i] * Quaternion.AngleAxis(ang, eixoLocalRotacao.normalized);
+            Quaternion rotAlvo = rotIni[i] * Quaternion.AngleAxis(ang, eixo);
             p.localRotation = rotAlvo;
         }
     }
@@ -265,5 +305,16 @@ public class NaveMae : MonoBehaviour
             arr[i] = pas[i] ? pas[i].localRotation : Quaternion.identity;
 
         return arr;
+    }
+
+    private void OnValidate()
+    {
+        velocidade = Mathf.Max(velocidade, 0f);
+        velocidadeRotacao = Mathf.Max(velocidadeRotacao, 0f);
+        distanciaParaTrocar = Mathf.Max(distanciaParaTrocar, 0.01f);
+        distanciaAntecipacaoCurva = Mathf.Max(distanciaAntecipacaoCurva, distanciaParaTrocar);
+        velocidadeCurva = Mathf.Max(velocidadeCurva, 0f);
+        quantidadeSpawn = Mathf.Max(quantidadeSpawn, 0);
+        raioAleatorio = Mathf.Max(raioAleatorio, 0f);
     }
 }

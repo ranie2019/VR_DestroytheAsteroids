@@ -31,11 +31,17 @@ public class AsteroidMovement : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+
+        // Configuração recomendada para objeto espacial (feita cedo, antes de qualquer simulação)
+        rb.useGravity = false;
+        rb.linearDamping = 0f;
+        rb.angularDamping = 0f;
     }
 
     private void Start()
     {
-        asteroidSpeed = Mathf.Max(initialSpeed, 0f);
+        // A velocidade inicial nunca passa da máxima (antes era cortada no primeiro FixedUpdate)
+        asteroidSpeed = Mathf.Clamp(initialSpeed, 0f, Mathf.Max(maxSpeed, 0f));
 
         transform.rotation = Random.rotation;
 
@@ -46,13 +52,8 @@ public class AsteroidMovement : MonoBehaviour
 
         movementDirection = movementDirection.normalized;
 
-        // velocidade inicial
+        // Velocidade inicial
         rb.linearVelocity = movementDirection * asteroidSpeed;
-
-        // configuração recomendada para objeto espacial
-        rb.useGravity = false;
-        rb.linearDamping = 0f;
-        rb.angularDamping = 0f;
     }
 
     private void FixedUpdate()
@@ -69,6 +70,16 @@ public class AsteroidMovement : MonoBehaviour
 
         rb.linearVelocity = direcaoAtual * asteroidSpeed;
 
-        transform.Rotate(Vector3.one * rotationalSpeed * Time.fixedDeltaTime);
+        // Mesma rotação de antes (eixo local (1,1,1) a rotationalSpeed graus/s por eixo),
+        // mas feita pela física em vez de transform.Rotate, o que evita jitter e colisões inconsistentes.
+        rb.angularVelocity = (rb.rotation * Vector3.one) * (rotationalSpeed * Mathf.Deg2Rad);
+    }
+
+    private void OnValidate()
+    {
+        initialSpeed = Mathf.Max(initialSpeed, 0f);
+        maxSpeed = Mathf.Max(maxSpeed, 0f);
+        rotationalSpeedMin = Mathf.Max(rotationalSpeedMin, 0f);
+        rotationalSpeedMax = Mathf.Max(rotationalSpeedMax, rotationalSpeedMin);
     }
 }

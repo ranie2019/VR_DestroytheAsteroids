@@ -12,12 +12,13 @@ public class BulletReta : MonoBehaviour
     [SerializeField] private float velocidade = 10f;
 
     private Rigidbody rb;
+    private bool destruida;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
         rb.useGravity = false;
-        rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
         tempoDeVida = Mathf.Max(tempoDeVida, 0.1f);
         velocidade = Mathf.Max(velocidade, 0.01f);
@@ -32,7 +33,10 @@ public class BulletReta : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
+        if (destruida) return;
         if (collision.gameObject == gameObject) return;
+
+        destruida = true;
 
         // Se for o alvo, destrói o alvo
         if (collision.gameObject.CompareTag(tagAlvo))

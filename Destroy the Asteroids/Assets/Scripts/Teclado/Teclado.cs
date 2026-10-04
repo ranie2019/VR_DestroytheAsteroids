@@ -23,19 +23,49 @@ public class Teclado : MonoBehaviour
     [Header("Configuração")]
     public int limiteMaximo = 10;
 
+    [Tooltip("Tempo mínimo (s) entre dois toques no mesmo botão. Evita letra dobrada quando o objeto que bate tem mais de um colisor. 0 = desligado.")]
+    public float intervaloEntreToques = 0.1f;
+
+    // Escalas do botão quando pressionado (mesmos valores de antes)
+    private static readonly Vector3 EscalaPressionadaEspaco = new Vector3(2f, 0.4f, 0.1f);
+    private static readonly Vector3 EscalaPressionadaEnter = new Vector3(0.6183478f, 0.4f, 0.1f);
+    private static readonly Vector3 EscalaPressionadaApagar = new Vector3(0.5950938f, 0.4f, 0.1f);
+    private static readonly Vector3 EscalaPressionadaLetra = new Vector3(0.8f, 0.8f, 0.1f);
+
+    private const float ZPressionado = -0.2f;
+    private const float DuracaoAnimacao = 0.5f;
+    private const float DelayFinalizar = 0.7f;
+
     private Vector3 escalaOriginal;
     private Vector3 posicaoOriginal;
     private bool processandoEnter = false;
+    private Coroutine animacaoAtual;
+    private float ultimoToque = float.NegativeInfinity;
 
-    private void Start()
+    // Awake (e não Start): garante que os valores originais existam antes de qualquer OnDisable
+    private void Awake()
     {
         escalaOriginal = transform.localScale;
         posicaoOriginal = transform.localPosition;
     }
 
+    private void OnDisable()
+    {
+        // Se o teclado for desativado no meio da animação ou do Enter, a coroutine morre:
+        // sem isso o botão reaparecia "apertado" e o Enter ficava travado para sempre.
+        animacaoAtual = null;
+        processandoEnter = false;
+        RestaurarVisual();
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
-        StartCoroutine(AnimarBotao());
+        if (Time.unscaledTime - ultimoToque < intervaloEntreToques)
+            return;
+
+        ultimoToque = Time.unscaledTime;
+
+        IniciarAnimacao();
 
         if (alvoDisplay == null)
             return;
@@ -62,34 +92,52 @@ public class Teclado : MonoBehaviour
         }
     }
 
+    private void IniciarAnimacao()
+    {
+        // Toques seguidos reiniciam a animação em vez de uma coroutine restaurar o botão antes da hora
+        if (animacaoAtual != null)
+            StopCoroutine(animacaoAtual);
+
+        animacaoAtual = StartCoroutine(AnimarBotao());
+    }
+
     private IEnumerator AnimarBotao()
     {
         Vector3 novaEscala;
 
         if (botaoEspaco)
-            novaEscala = new Vector3(2f, 0.4f, 0.1f);
+            novaEscala = EscalaPressionadaEspaco;
         else if (botaoEnter)
-            novaEscala = new Vector3(0.6183478f, 0.4f, 0.1f);
+            novaEscala = EscalaPressionadaEnter;
         else if (botaoApagar)
-            novaEscala = new Vector3(0.5950938f, 0.4f, 0.1f);
+            novaEscala = EscalaPressionadaApagar;
         else
-            novaEscala = new Vector3(0.8f, 0.8f, 0.1f);
-
-        Vector3 novaPosicao = new Vector3(posicaoOriginal.x, posicaoOriginal.y, -0.2f);
+            novaEscala = EscalaPressionadaLetra;
 
         transform.localScale = novaEscala;
-        transform.localPosition = novaPosicao;
+        transform.localPosition = new Vector3(posicaoOriginal.x, posicaoOriginal.y, ZPressionado);
 
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSecondsRealtime(DuracaoAnimacao);
 
+        RestaurarVisual();
+        animacaoAtual = null;
+    }
+
+    private void RestaurarVisual()
+    {
         transform.localScale = escalaOriginal;
         transform.localPosition = posicaoOriginal;
+    }
+
+    private TextMeshProUGUI ObterTextoAlvo()
+    {
+        return alvoDisplay != null ? alvoDisplay.GetComponentInChildren<TextMeshProUGUI>() : null;
     }
 
     private void AdicionarLetra()
     {
         TextMeshProUGUI letraTMP = GetComponentInChildren<TextMeshProUGUI>();
-        TextMeshProUGUI textoAlvo = alvoDisplay.GetComponentInChildren<TextMeshProUGUI>();
+        TextMeshProUGUI textoAlvo = ObterTextoAlvo();
 
         if (letraTMP != null && textoAlvo != null && textoAlvo.text.Length < limiteMaximo)
         {
@@ -99,7 +147,7 @@ public class Teclado : MonoBehaviour
 
     private void ApagarUltimaLetra()
     {
-        TextMeshProUGUI textoAlvo = alvoDisplay.GetComponentInChildren<TextMeshProUGUI>();
+        TextMeshProUGUI textoAlvo = ObterTextoAlvo();
 
         if (textoAlvo != null && textoAlvo.text.Length > 0)
         {
@@ -109,23 +157,23 @@ public class Teclado : MonoBehaviour
 
     private void AdicionarEspaco()
     {
-        TextMeshProUGUI textoAlvo = alvoDisplay.GetComponentInChildren<TextMeshProUGUI>();
+        TextMeshProUGUI textoAlvo = ObterTextoAlvo();
 
-        if (textoAlvo != null && textoAlvo.text.Length < limiteMaximo)
-        {
-            textoAlvo.text += " ";
-        }
+        if (textoAlvo == null || textoAlvo.text.Length >= limiteMaximo)
+            return;
+
+        string atual = textoAlvo.text;
+
+        // Sem espaço no começo (o Trim já o descartaria) e sem espaços duplicados
+        if (atual.Length == 0 || atual[atual.Length - 1] == ' ')
+            return;
+
+        textoAlvo.text += " ";
     }
 
     public void ConfirmarNome()
     {
-        if (alvoDisplay == null)
-        {
-            processandoEnter = false;
-            return;
-        }
-
-        TextMeshProUGUI textoAlvo = alvoDisplay.GetComponentInChildren<TextMeshProUGUI>();
+        TextMeshProUGUI textoAlvo = ObterTextoAlvo();
         if (textoAlvo == null)
         {
             processandoEnter = false;
@@ -146,7 +194,7 @@ public class Teclado : MonoBehaviour
             return;
         }
 
-        // Aqui está a ligação certa com o sistema novo
+        // Ligação com o sistema de placar
         placarRecords.ConfirmarNomeDoJogador(nomeLimpo);
 
         if (botaoEnter && tecladoRaiz != null)
@@ -161,7 +209,7 @@ public class Teclado : MonoBehaviour
 
     private IEnumerator FinalizarTecladoComDelay()
     {
-        yield return new WaitForSeconds(0.7f);
+        yield return new WaitForSecondsRealtime(DelayFinalizar);
 
         ResetarTextoDigitado();
 
@@ -175,10 +223,7 @@ public class Teclado : MonoBehaviour
 
     private void ResetarTextoDigitado()
     {
-        if (alvoDisplay == null)
-            return;
-
-        TextMeshProUGUI textoAlvo = alvoDisplay.GetComponentInChildren<TextMeshProUGUI>();
+        TextMeshProUGUI textoAlvo = ObterTextoAlvo();
         if (textoAlvo != null)
         {
             textoAlvo.text = "";
@@ -193,17 +238,27 @@ public class Teclado : MonoBehaviour
         }
     }
 
+    private void OnValidate()
+    {
+        limiteMaximo = Mathf.Max(limiteMaximo, 1);
+        intervaloEntreToques = Mathf.Max(intervaloEntreToques, 0f);
+    }
+
 #if UNITY_EDITOR
     [CustomEditor(typeof(Teclado))]
     public class TecladoEditor : Editor
     {
         public override void OnInspectorGUI()
         {
-            DrawDefaultInspector();
+            serializedObject.Update();
 
-            Teclado teclado = (Teclado)target;
+            // Antes: DrawDefaultInspector desenhava tecladoRaiz e placarRecords sempre
+            // e, para o Enter, eles apareciam uma segunda vez (campos duplicados).
+            DrawPropertiesExcluding(serializedObject, "tecladoRaiz", "placarRecords");
 
-            if (teclado.botaoEnter)
+            SerializedProperty botaoEnter = serializedObject.FindProperty("botaoEnter");
+
+            if (botaoEnter != null && botaoEnter.boolValue)
             {
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField("Configurações Exclusivas do ENTER", EditorStyles.boldLabel);
@@ -213,14 +268,9 @@ public class Teclado : MonoBehaviour
 
                 SerializedProperty placarRecords = serializedObject.FindProperty("placarRecords");
                 EditorGUILayout.PropertyField(placarRecords, new GUIContent("Placar Records"));
-
-                serializedObject.ApplyModifiedProperties();
             }
 
-            if (GUI.changed)
-            {
-                EditorUtility.SetDirty(teclado);
-            }
+            serializedObject.ApplyModifiedProperties();
         }
     }
 #endif

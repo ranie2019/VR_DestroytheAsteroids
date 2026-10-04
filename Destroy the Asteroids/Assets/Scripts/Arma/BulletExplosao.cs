@@ -22,66 +22,121 @@ public class BulletExplosao : MonoBehaviour
     [Tooltip("Tempo de vida da bala em segundos.")]
     [SerializeField] private float tempoDeVida = 5f;
 
+    private const float IntervaloBusca = 0.25f;
+
     private Transform alvo;
+    private Rigidbody rb;
+    private bool usaFisica;
+    private bool explodiu;
+    private float proximaBusca;
+
+    private void Awake()
+    {
+        rb = GetComponent<Rigidbody>();
+
+        // Com Rigidbody dinâmico, move por física (colisão confiável).
+        // Sem Rigidbody (ou kinematic), mantém o movimento original por transform.
+        usaFisica = rb != null && !rb.isKinematic;
+
+        if (rb != null)
+        {
+            rb.useGravity = false;
+            rb.collisionDetectionMode = usaFisica
+                ? CollisionDetectionMode.ContinuousDynamic
+                : rb.collisionDetectionMode;
+        }
+    }
 
     private void Start()
     {
         // Encontra o alvo mais próximo com a tag especificada
         alvo = EncontrarAlvoMaisProximo();
 
-        // Destroi a bala após o tempo de vida
+        // Destrói a bala após o tempo de vida
         Destroy(gameObject, tempoDeVida);
     }
 
     private void Update()
     {
-        if (alvo != null)
+        if (alvo == null)
         {
-            // Move a bala na direção do alvo
-            Vector3 direcao = (alvo.position - transform.position).normalized;
-            transform.position += direcao * velocidade * Time.deltaTime;
+            // Caso o alvo seja destruído, tenta encontrar outro (com intervalo)
+            BuscarNovoAlvoSeNecessario();
+            return;
+        }
 
-            // Rotaciona a bala para olhar na direção do alvo
-            transform.LookAt(alvo);
-        }
-        else
+        if (usaFisica) return;
+
+        // Movimento por transform (fallback sem física)
+        Vector3 direcao = (alvo.position - transform.position).normalized;
+        transform.position += direcao * velocidade * Time.deltaTime;
+        transform.LookAt(alvo);
+    }
+
+    private void FixedUpdate()
+    {
+        if (!usaFisica) return;
+
+        if (alvo == null)
         {
-            // Caso o alvo seja destruído, tenta encontrar outro alvo
-            alvo = EncontrarAlvoMaisProximo();
+            BuscarNovoAlvoSeNecessario();
+            return;
         }
+
+        Vector3 direcao = (alvo.position - transform.position).normalized;
+        rb.linearVelocity = direcao * velocidade;
+
+        if (direcao.sqrMagnitude > 0.0001f)
+            rb.MoveRotation(Quaternion.LookRotation(direcao, Vector3.up));
+    }
+
+    private void BuscarNovoAlvoSeNecessario()
+    {
+        if (Time.time < proximaBusca) return;
+
+        proximaBusca = Time.time + IntervaloBusca;
+        alvo = EncontrarAlvoMaisProximo();
     }
 
     private void OnCollisionEnter(Collision collision)
     {
+        if (explodiu) return;
+
         // Verifica se a bala colidiu com um alvo válido
         if (collision.gameObject.CompareTag(tagAlvo))
         {
-            // Instancia os fragmentos
+            explodiu = true;
+
             Explodir();
 
-            // Destroi a bala
             Destroy(gameObject);
         }
     }
 
     private void Explodir()
     {
+        if (prefabFragmento == null)
+        {
+            Debug.LogWarning("[BulletExplosao] prefabFragmento não foi atribuído; a explosão não gerou fragmentos.", this);
+            return;
+        }
+
         for (int i = 0; i < quantidadeFragmentos; i++)
         {
             // Cria um fragmento no local da explosão
             GameObject fragmento = Instantiate(prefabFragmento, transform.position, Quaternion.identity);
 
-            // Configura um nome único para o fragmento (opcional para depuração)
+            // Nome único para depuração
             fragmento.name = $"Fragmento_{i + 1}";
 
             // Adiciona uma força aleatória ao fragmento
-            if (fragmento.TryGetComponent(out Rigidbody rb))
+            if (fragmento.TryGetComponent(out Rigidbody fragRb))
             {
-                Vector3 direcaoAleatoria = Random.onUnitSphere; // Direção aleatória
-                rb.AddForce(direcaoAleatoria * forcaFragmentos, ForceMode.Impulse);
+                Vector3 direcaoAleatoria = Random.onUnitSphere;
+                fragRb.AddForce(direcaoAleatoria * forcaFragmentos, ForceMode.Impulse);
             }
 
-            // (Opcional) Configura tempo de vida dos fragmentos para evitar excesso na cena
+            // Tempo de vida dos fragmentos para evitar excesso na cena
             Destroy(fragmento, 5f);
         }
     }
@@ -90,14 +145,17 @@ public class BulletExplosao : MonoBehaviour
     {
         GameObject[] alvos = GameObject.FindGameObjectsWithTag(tagAlvo);
         Transform alvoMaisProximo = null;
-        float menorDistancia = Mathf.Infinity;
+        float menorDistSqr = float.MaxValue;
+        Vector3 pos = transform.position;
 
         foreach (GameObject obj in alvos)
         {
-            float distancia = Vector3.Distance(transform.position, obj.transform.position);
-            if (distancia < menorDistancia)
+            if (obj == null || !obj.activeInHierarchy) continue;
+
+            float distSqr = (obj.transform.position - pos).sqrMagnitude;
+            if (distSqr < menorDistSqr)
             {
-                menorDistancia = distancia;
+                menorDistSqr = distSqr;
                 alvoMaisProximo = obj.transform;
             }
         }
