@@ -39,12 +39,21 @@ public class GameOverStart : MonoBehaviour
     [SerializeField] private GameObject placarRecords;
 
     // Vários tiros no mesmo frame não podem reiniciar o jogo mais de uma vez
+    [SerializeField] private DemoTimer demoTimer;
+    [SerializeField] private PlacarRecords placarDaRodada;
+    [SerializeField] private GameObject tecladoDaRodada;
+    [SerializeField] private TMPro.TMP_Text tituloResultado;
+
+    [SerializeField] private TMPro.TMP_Text textoRevanche;
+
     private bool reiniciando;
 
     private void OnEnable()
     {
         // O objeto se desativa ao reiniciar; quando voltar a ser ativado (próximo Game Over) o gatilho é liberado
         reiniciando = false;
+        if (placarDaRodada != null) placarDaRodada.NomeConfirmado += AtualizarTextoRevanche;
+        AtualizarTextoRevanche();
     }
 
     private void Start()
@@ -52,9 +61,30 @@ public class GameOverStart : MonoBehaviour
         ValidateReferences();
     }
 
+    private void OnDisable()
+    {
+        if (placarDaRodada != null) placarDaRodada.NomeConfirmado -= AtualizarTextoRevanche;
+    }
+
+    private void AtualizarTextoRevanche()
+    {
+        if (textoRevanche == null) return;
+        if (placarDaRodada != null && placarDaRodada.EstaAguardandoNome())
+        {
+            textoRevanche.text = "Enter your name to retry";
+            return;
+        }
+
+#if DESTROY_ASTEROIDS_DEMO && UNITY_STANDALONE_WIN
+        textoRevanche.text = "Shoot to retry\nFull game on Steam";
+#else
+        textoRevanche.text = "Shoot to try again";
+#endif
+    }
+
     private void OnCollisionEnter(Collision collision)
     {
-        if (reiniciando) return;
+        if (reiniciando || (placarDaRodada != null && placarDaRodada.EstaAguardandoNome())) return;
 
         if (collision.gameObject.CompareTag("Laser"))
         {
@@ -65,40 +95,10 @@ public class GameOverStart : MonoBehaviour
     private void HandleCollisionWithLaser()
     {
         reiniciando = true;
+        if (placarDaRodada != null) placarDaRodada.OcultarPlacarOnline();
 
-        // Reseta a vida do jogador
-        if (playerDano != null)
-        {
-            playerDano.ResetarVida();
-        }
-        else
-        {
-            Debug.LogError("PlayerDano não foi atribuído corretamente no GameOverStart!", this);
-        }
-
-        // Reseta o placar atual do jogo
-        if (gameController != null)
-        {
-            gameController.ResetarPontuacao();
-        }
-
-        // Ativa Spawners de Asteroides
-        if (asteroidSpawnerScripts != null)
-        {
-            foreach (var spawner in asteroidSpawnerScripts)
-            {
-                if (spawner != null)
-                {
-                    spawner.enabled = true;
-                }
-            }
-        }
-
-        // Toca o áudio principal
-        if (audioPlayer != null)
-        {
-            audioPlayer.PlayRandomMainGameAudio();
-        }
+        if (tecladoDaRodada != null) tecladoDaRodada.SetActive(false);
+        if (tituloResultado != null) tituloResultado.text = "GAME OVER";
 
         // Ativa sistema de partículas (o campo "Particulas" nunca era usado; antes só tocava o do próprio objeto)
         if (Particulas != null)
@@ -119,18 +119,7 @@ public class GameOverStart : MonoBehaviour
         // Ativa armas
         AtivarArmas();
 
-        // Ativa objetos inativos
-        if (objetosInativos != null)
-        {
-            foreach (var objInativo in objetosInativos)
-            {
-                if (objInativo != null)
-                {
-                    objInativo.NotificarInicioDoJogo();
-                    objInativo.enabled = true;
-                }
-            }
-        }
+        StartGame.IniciarNovaRodada(gameController, playerDano, demoTimer, audioPlayer, asteroidSpawnerScripts, objetosInativos);
 
         // Esconde o placar ao iniciar novo jogo
         if (placarRecords != null)

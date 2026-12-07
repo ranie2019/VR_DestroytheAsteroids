@@ -11,12 +11,13 @@ public class StartGame : MonoBehaviour
 
     [Header("Particle System")]
     // Renomeado: "particleSystem" escondia a propriedade antiga Component.particleSystem.
-    // FormerlySerializedAs mantém a referência já atribuída no Inspector.
+    // FormerlySerializedAs mantï¿½m a referï¿½ncia jï¿½ atribuï¿½da no Inspector.
     [FormerlySerializedAs("particleSystem")]
     [SerializeField] private ParticleSystem particulas;
 
     [Header("Game Controller")]
     [SerializeField] private PontoController pontoController;
+    [SerializeField] private PlayerDano playerDano;
 
     [Header("Objetos Inativos")]
     [SerializeField] private Inativo[] objetosInativos;
@@ -24,10 +25,10 @@ public class StartGame : MonoBehaviour
     [Header("Mesh Renderer")]
     [SerializeField] private MeshRenderer childMeshRenderer;
 
-    [Header("Cronômetro")]
+    [Header("Cronï¿½metro")]
     [SerializeField] private DemoTimer demoTimer;
 
-    // Vários tiros no mesmo frame não podem iniciar o jogo mais de uma vez
+    // Vï¿½rios tiros no mesmo frame nï¿½o podem iniciar o jogo mais de uma vez
     private bool iniciando;
 
     private void OnEnable()
@@ -49,21 +50,7 @@ public class StartGame : MonoBehaviour
     {
         iniciando = true;
 
-        if (asteroidSpawnerScripts != null && asteroidSpawnerScripts.Length > 0)
-        {
-            foreach (var spawner in asteroidSpawnerScripts)
-            {
-                if (spawner != null)
-                {
-                    spawner.enabled = true;
-                }
-            }
-        }
-
-        if (audioPlayer != null)
-        {
-            audioPlayer.PlayRandomMainGameAudio();
-        }
+        IniciarNovaRodada(pontoController, playerDano, demoTimer, audioPlayer, asteroidSpawnerScripts, objetosInativos);
 
         if (particulas != null)
         {
@@ -75,22 +62,36 @@ public class StartGame : MonoBehaviour
             childMeshRenderer.enabled = true;
         }
 
-        if (objetosInativos != null && objetosInativos.Length > 0)
+        gameObject.SetActive(false);
+    }
+
+    public static void IniciarNovaRodada(PontoController placar, PlayerDano jogador, DemoTimer demo,
+        AudioPlayer musica, AsteroidSpawner[] geradores, Inativo[] objetos)
+    {
+        if (placar != null) placar.ResetarPontuacao();
+        if (jogador != null) jogador.ResetarVida();
+
+        if (geradores != null)
         {
-            foreach (var objInativo in objetosInativos)
+            foreach (AsteroidSpawner gerador in geradores)
             {
-                if (objInativo != null)
-                {
-                    objInativo.NotificarInicioDoJogo();
-                }
+                if (gerador == null) continue;
+                if (gerador.enabled) gerador.ResetSpawner();
+                else gerador.enabled = true;
             }
         }
 
-        if (demoTimer != null)
+        if (objetos != null)
         {
-            demoTimer.StartTimer();
+            foreach (Inativo objeto in objetos)
+            {
+                if (objeto == null) continue;
+                objeto.NotificarInicioDoJogo();
+                objeto.enabled = true;
+            }
         }
 
-        gameObject.SetActive(false);
+        if (musica != null) musica.PlayRandomMainGameAudio();
+        if (demo != null) demo.StartTimer();
     }
 }

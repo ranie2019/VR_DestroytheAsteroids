@@ -1,19 +1,22 @@
 using UnityEngine;
+#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX
 using Steamworks;
+#endif
 
 public class SteamScript : MonoBehaviour
 {
     /// <summary>
-    /// Nome (persona) da conta Steam logada. Fica vazio se a Steam não foi inicializada.
+    /// Nome (persona) da conta Steam logada. Fica vazio se a Steam nï¿½o foi inicializada.
     /// Outros scripts podem ler daqui em vez de chamar a Steam de novo.
     /// </summary>
     public static string NomeDoJogador { get; private set; } = "";
 
     private void Start()
     {
+#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX || UNITY_STANDALONE_OSX
         if (!SteamManager.Initialized)
         {
-            Debug.LogWarning("SteamScript: a Steam não foi inicializada (cliente Steam fechado, steam_appid.txt ausente ou build sem suporte).");
+            Debug.LogWarning("SteamScript: a Steam nï¿½o foi inicializada (cliente Steam fechado, steam_appid.txt ausente ou build sem suporte).");
             return;
         }
 
@@ -21,9 +24,10 @@ public class SteamScript : MonoBehaviour
         NomeDoJogador = nomeSteam;
 
         Debug.Log("Steam: logado como " + nomeSteam);
+#endif
     }
 
-    // Reseta o estático caso o "Enter Play Mode" esteja sem recarregar o domínio
+    // Reseta o estï¿½tico caso o "Enter Play Mode" esteja sem recarregar o domï¿½nio
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetarEstaticos()
     {

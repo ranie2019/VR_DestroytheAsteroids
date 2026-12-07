@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class NaveMae : MonoBehaviour
@@ -8,21 +10,21 @@ public class NaveMae : MonoBehaviour
     public float velocidadeRotacao = 8f;
     public float distanciaParaTrocar = 0.3f;
 
-    [Header("Suavização da curva")]
-    [Tooltip("Distância antes do ponto em que a nave começa a preparar a curva.")]
+    [Header("Suavizaï¿½ï¿½o da curva")]
+    [Tooltip("Distï¿½ncia antes do ponto em que a nave comeï¿½a a preparar a curva.")]
     public float distanciaAntecipacaoCurva = 4f;
 
-    [Tooltip("Velocidade com que a direção real do movimento gira para a nova direção.")]
+    [Tooltip("Velocidade com que a direï¿½ï¿½o real do movimento gira para a nova direï¿½ï¿½o.")]
     public float velocidadeCurva = 90f;
 
-    [Header("Correção de eixo (se a nave anda de lado)")]
+    [Header("Correï¿½ï¿½o de eixo (se a nave anda de lado)")]
     public Vector3 modeloForwardLocal = new Vector3(0, 0, 1);
     public Vector3 modeloUpLocal = new Vector3(0, 1, 0);
 
     [Header("Visual (opcional)")]
     public Transform visual;
 
-    [Header("Barbatanas / Pás (onda de peixe)")]
+    [Header("Barbatanas / Pï¿½s (onda de peixe)")]
     public Transform[] pasEsquerda; // 3
     public Transform[] pasDireita;  // 3
 
@@ -33,27 +35,42 @@ public class NaveMae : MonoBehaviour
     public Vector3 eixoLocalRotacao = Vector3.right;
     public bool inverterDireita = true;
 
-    [Header("Objetos que giram no eixo Z (OUTROS, NÃO SÃO AS PÁS)")]
+    [Header("Objetos que giram no eixo Z (OUTROS, Nï¿½O Sï¿½O AS Pï¿½S)")]
     public Transform objetoRotacaoZ1;
     public Transform objetoRotacaoZ2;
 
-    [Tooltip("Velocidade de rotação (graus por segundo) no eixo Z.")]
+    [Tooltip("Velocidade de rotaï¿½ï¿½o (graus por segundo) no eixo Z.")]
     public float velocidadeRotacaoZ = 200f;
 
     [Header("Spawn ao chegar no Ponto 1")]
     [Tooltip("Prefab do objeto que vai ser spawnado quando chegar no ponto 1.")]
     public GameObject prefabParaSpawnar;
 
-    [Tooltip("Quantidade de objetos para spawnar toda vez que chegar no ponto 1.")]
-    public int quantidadeSpawn = 10;
+    [Tooltip("Quantidade de drones na primeira passagem pelo ponto 1.")]
+    [Min(0)] public int quantidadeSpawn = 8;
+    [SerializeField, Min(0)] private int aumentoDeDronesPorOnda = 3;
+    [SerializeField, Min(1)] private int maximoDronesAtivos = 36;
+    private int ondasLiberadas;
+    private bool liberandoDrones;
+    private bool liberacaoSuspensa;
+    [SerializeField] private PopupController avisoDeDrones;
+    [SerializeField] private AudioClip somDeAviso;
+    [SerializeField] private GameObject projetilDosDrones;
+    [SerializeField, Min(0f)] private float segundosDeAviso = 3f;
+    private PopupController alertaDaOnda;
+    private PontoController placarDaRodada;
+    private AudioPlayer audioDaRodada;
+    private Transform cameraJogador;
+    private bool avisouNestaPassagem;
+    private readonly List<GameObject> dronesGerados = new List<GameObject>();
 
-    [Tooltip("Ponto exato onde os drones vão nascer. Se vazio, usa o offset da nave.")]
+    [Tooltip("Ponto exato onde os drones vï¿½o nascer. Se vazio, usa o offset da nave.")]
     public Transform pontoDeSpawnDosDrones;
 
-    [Tooltip("Offset (posição) a partir da nave para spawnar (usado só se não houver ponto de spawn).")]
+    [Tooltip("Offset (posiï¿½ï¿½o) a partir da nave para spawnar (usado sï¿½ se nï¿½o houver ponto de spawn).")]
     public Vector3 offsetSpawn = new Vector3(0f, 0.5f, 0f);
 
-    [Tooltip("Raio aleatório ao redor do ponto de spawn (0 = sempre no mesmo lugar).")]
+    [Tooltip("Raio aleatï¿½rio ao redor do ponto de spawn (0 = sempre no mesmo lugar).")]
     public float raioAleatorio = 0f;
 
     [Tooltip("Se preencher, os objetos spawnados viram filhos desse Transform.")]
@@ -65,11 +82,15 @@ public class NaveMae : MonoBehaviour
     private Quaternion[] rotInicialEsq;
     private Quaternion[] rotInicialDir;
 
-    // Direção real usada no movimento
+    // Direï¿½ï¿½o real usada no movimento
     private Vector3 direcaoMovimentoAtual;
 
     void Awake()
     {
+        placarDaRodada = FindFirstObjectByType<PontoController>();
+        audioDaRodada = FindFirstObjectByType<AudioPlayer>();
+        if (Camera.main != null) cameraJogador = Camera.main.transform;
+
         if (visual == null) visual = transform;
 
         rotInicialEsq = SalvarRotInicial(pasEsquerda);
@@ -78,7 +99,7 @@ public class NaveMae : MonoBehaviour
         if (pontos != null && pontos.Length > 0)
             indice = Mathf.Clamp(indice, 0, pontos.Length - 1);
 
-        // Inicializa a direção de movimento
+        // Inicializa a direï¿½ï¿½o de movimento
         if (pontos != null && pontos.Length > 0 && pontos[indice] != null)
         {
             Vector3 dirInicial = (pontos[indice].position - transform.position);
@@ -98,7 +119,7 @@ public class NaveMae : MonoBehaviour
         if (pontos == null || pontos.Length == 0)
             return;
 
-        // Garante índice válido e pula pontos que foram destruídos/esvaziados (antes a nave travava neles)
+        // Garante ï¿½ndice vï¿½lido e pula pontos que foram destruï¿½dos/esvaziados (antes a nave travava neles)
         if (!GarantirPontoValido())
             return;
 
@@ -107,8 +128,9 @@ public class NaveMae : MonoBehaviour
         Vector3 alvoAtual = pontos[indice].position;
         Vector3 vetorParaAlvo = alvoAtual - pos;
         float dist = vetorParaAlvo.magnitude;
+        AtualizarAvisoDaOnda(dist);
 
-        // Índice do próximo ponto (para antecipar a curva)
+        // ï¿½ndice do prï¿½ximo ponto (para antecipar a curva)
         int proximoIndice = (indice + 1) % pontos.Length;
         Vector3 direcaoDesejada;
 
@@ -121,13 +143,13 @@ public class NaveMae : MonoBehaviour
             direcaoDesejada = direcaoMovimentoAtual.sqrMagnitude > 0.0001f ? direcaoMovimentoAtual : transform.forward;
         }
 
-        // ===== ANTECIPAÇÃO DA CURVA =====
-        // Quando estiver perto do ponto atual, mistura a direção do ponto atual com a do próximo trecho
+        // ===== ANTECIPAï¿½ï¿½O DA CURVA =====
+        // Quando estiver perto do ponto atual, mistura a direï¿½ï¿½o do ponto atual com a do prï¿½ximo trecho
         if (pontos.Length > 1 && dist <= distanciaAntecipacaoCurva && pontos[proximoIndice] != null)
         {
             Vector3 trechoSeguinte = pontos[proximoIndice].position - alvoAtual;
 
-            // Se dois pontos estão na mesma posição o trecho é zero: não dá para misturar (evita NaN no Slerp)
+            // Se dois pontos estï¿½o na mesma posiï¿½ï¿½o o trecho ï¿½ zero: nï¿½o dï¿½ para misturar (evita NaN no Slerp)
             if (trechoSeguinte.sqrMagnitude > 0.0001f)
             {
                 Vector3 dirTrechoAtual = vetorParaAlvo.sqrMagnitude > 0.0001f ? vetorParaAlvo.normalized : direcaoDesejada;
@@ -141,7 +163,7 @@ public class NaveMae : MonoBehaviour
             }
         }
 
-        // ===== SUAVIZAÇÃO REAL DA DIREÇÃO DE MOVIMENTO =====
+        // ===== SUAVIZAï¿½ï¿½O REAL DA DIREï¿½ï¿½O DE MOVIMENTO =====
         if (direcaoMovimentoAtual.sqrMagnitude < 0.0001f)
             direcaoMovimentoAtual = direcaoDesejada;
 
@@ -152,17 +174,17 @@ public class NaveMae : MonoBehaviour
             0f
         ).normalized;
 
-        // anda usando a direção suavizada
+        // anda usando a direï¿½ï¿½o suavizada
         transform.position += direcaoMovimentoAtual * (velocidade * Time.deltaTime);
 
         // ===== TROCA DE PONTO =====
-        // troca quando chega perto OU quando já passou da região do ponto
+        // troca quando chega perto OU quando jï¿½ passou da regiï¿½o do ponto
         Vector3 novoVetorParaAlvo = alvoAtual - transform.position;
         float novaDist = novoVetorParaAlvo.magnitude;
 
         bool chegouNoPonto = novaDist <= distanciaParaTrocar;
 
-        // detecta se passou pelo ponto enquanto já estava muito perto dele
+        // detecta se passou pelo ponto enquanto jï¿½ estava muito perto dele
         bool passouDoPonto = false;
         if (dist <= distanciaAntecipacaoCurva)
         {
@@ -174,6 +196,7 @@ public class NaveMae : MonoBehaviour
         {
             if (indice == 0 && !jaSpawnouNoPonto1NestaChegada)
             {
+                OcultarAvisoDaOnda();
                 SpawnarNoPonto1();
                 jaSpawnouNoPonto1NestaChegada = true;
             }
@@ -181,11 +204,14 @@ public class NaveMae : MonoBehaviour
             indice = (indice + 1) % pontos.Length;
 
             if (indice != 0)
+            {
                 jaSpawnouNoPonto1NestaChegada = false;
+                avisouNestaPassagem = false;
+            }
         }
 
-        // ===== ROTAÇÃO VISUAL =====
-        // Usa a direção real do movimento, não a direção crua do alvo
+        // ===== ROTAï¿½ï¿½O VISUAL =====
+        // Usa a direï¿½ï¿½o real do movimento, nï¿½o a direï¿½ï¿½o crua do alvo
         if (direcaoMovimentoAtual.sqrMagnitude > 0.0001f)
         {
             Quaternion look = Quaternion.LookRotation(direcaoMovimentoAtual, Vector3.up);
@@ -201,17 +227,17 @@ public class NaveMae : MonoBehaviour
             visual.rotation = Quaternion.Slerp(visual.rotation, rotFinal, fator);
         }
 
-        // ===== BARBATANAS (lógica original) =====
+        // ===== BARBATANAS (lï¿½gica original) =====
         float t = Time.time * frequencia;
         AnimarLado(pasEsquerda, rotInicialEsq, t, invert: false);
         AnimarLado(pasDireita, rotInicialDir, t, invert: inverterDireita);
 
-        // ===== ROTAÇÃO EIXO Z (APENAS NOS 2 OBJETOS) =====
+        // ===== ROTAï¿½ï¿½O EIXO Z (APENAS NOS 2 OBJETOS) =====
         GirarNoEixoZ(objetoRotacaoZ1);
         GirarNoEixoZ(objetoRotacaoZ2);
     }
 
-    // Retorna false se não existe nenhum ponto utilizável
+    // Retorna false se nï¿½o existe nenhum ponto utilizï¿½vel
     private bool GarantirPontoValido()
     {
         if (indice < 0 || indice >= pontos.Length)
@@ -233,23 +259,105 @@ public class NaveMae : MonoBehaviour
         return false;
     }
 
+    private bool RodadaEncerrada => placarDaRodada != null && placarDaRodada.RodadaEncerrada;
+
+    private void AtualizarAvisoDaOnda(float distancia)
+    {
+        if (indice != 0 || liberacaoSuspensa || RodadaEncerrada || prefabParaSpawnar == null
+            || velocidade <= 0f || distancia > velocidade * segundosDeAviso)
+        {
+            OcultarAvisoDaOnda();
+            return;
+        }
+
+        if (!avisouNestaPassagem)
+        {
+            avisouNestaPassagem = true;
+            dronesGerados.RemoveAll(drone => drone == null);
+            if (dronesGerados.Count >= maximoDronesAtivos || quantidadeSpawn <= 0) return;
+            if (audioDaRodada != null) audioDaRodada.TocarAvisoDeOnda(somDeAviso);
+            if (avisoDeDrones != null)
+            {
+                if (alertaDaOnda == null) alertaDaOnda = Instantiate(avisoDeDrones);
+                alertaDaOnda.ConfigurarAlerta("DRONES INCOMING", new Color(1f, 0.78f, 0.28f));
+                alertaDaOnda.gameObject.SetActive(true);
+            }
+        }
+
+        if (alertaDaOnda == null || !alertaDaOnda.gameObject.activeSelf) return;
+        if (cameraJogador == null && Camera.main != null) cameraJogador = Camera.main.transform;
+        if (cameraJogador == null) return;
+        float distanciaDoJogador = Vector3.Distance(cameraJogador.position, transform.position);
+        alertaDaOnda.transform.position = transform.position + Vector3.up * (distanciaDoJogador * 0.032f);
+        alertaDaOnda.transform.localScale = Vector3.one * Mathf.Max(0.1f, distanciaDoJogador * 0.10f);
+    }
+
+    private void OcultarAvisoDaOnda()
+    {
+        if (alertaDaOnda != null) alertaDaOnda.gameObject.SetActive(false);
+    }
+
     private void SpawnarNoPonto1()
     {
-        if (prefabParaSpawnar == null) return;
+        if (prefabParaSpawnar == null || liberandoDrones || liberacaoSuspensa || RodadaEncerrada || quantidadeSpawn <= 0) return;
 
-        int qtd = Mathf.Max(0, quantidadeSpawn);
+        dronesGerados.RemoveAll(drone => drone == null);
+        int vagas = Mathf.Max(0, maximoDronesAtivos - dronesGerados.Count);
+        if (vagas == 0) return;
 
-        Vector3 basePos;
+        long quantidadeDaOnda = quantidadeSpawn + (long)ondasLiberadas * aumentoDeDronesPorOnda;
+        int qtd = (int)System.Math.Min(quantidadeDaOnda, vagas);
+        int ondaAtual = ondasLiberadas + 1;
+        if (quantidadeDaOnda < maximoDronesAtivos) ondasLiberadas++;
 
-        // Se existir um ponto específico, usa ele
-        if (pontoDeSpawnDosDrones != null)
-            basePos = pontoDeSpawnDosDrones.position;
-        else
-            basePos = transform.TransformPoint(offsetSpawn);
+        liberandoDrones = true;
+        StartCoroutine(LiberarOnda(qtd, ondaAtual));
+    }
 
+    private IEnumerator LiberarOnda(int qtd, int ondaAtual)
+    {
+        bool liberaDrones = prefabParaSpawnar.TryGetComponent(out DroneUfo _);
+        float anguloInicial = liberaDrones ? Random.value * Mathf.PI * 2f : 0f;
+        int primeiroPonto = liberaDrones ? Random.Range(0, 1024) : 0;
+        int primeiraFaixa = liberaDrones ? Random.Range(0, Mathf.Max(1, qtd)) : 0;
         for (int i = 0; i < qtd; i++)
         {
-            Vector3 pos = basePos;
+            if (ondaAtual > 1 && qtd >= 6 && i == (qtd + 1) / 2)
+                yield return new WaitForSeconds(1.1f);
+            else if (i > 0 && i % 2 == 0)
+                yield return null;
+
+            if (RodadaEncerrada)
+            {
+                liberandoDrones = false;
+                yield break;
+            }
+
+            Vector3 origem = pontoDeSpawnDosDrones != null ? pontoDeSpawnDosDrones.position : transform.TransformPoint(offsetSpawn);
+            Vector3 pos = origem;
+            if (liberaDrones)
+            {
+                float angulo = anguloInicial + (i + Random.Range(-0.18f, 0.18f)) * Mathf.PI * 2f / qtd;
+                Vector3 radial = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo));
+                Vector3 direcao = radial + Vector3.up * Random.Range(-0.22f, 0.38f);
+                pos += radial * (raioAleatorio * Random.Range(0.8f, 1f));
+                GameObject instancia = Instantiate(prefabParaSpawnar, pos, Quaternion.identity, paiDosSpawns);
+                int faixa = (primeiraFaixa + i) % qtd;
+                float velocidadeNormalizada = (faixa + Random.Range(0.1f, 0.9f)) / qtd;
+                DroneUfo droneUfo = instancia.GetComponent<DroneUfo>();
+                droneUfo.PrepararSaida(direcao, velocidadeNormalizada, primeiroPonto + i);
+#if !DESTROY_ASTEROIDS_DEMO
+                bool atacante = ondaAtual >= 2 && i == qtd - 1;
+                atacante |= ondaAtual >= 3 && qtd >= 6 && i == qtd / 2;
+                if (atacante && projetilDosDrones != null && avisoDeDrones != null && cameraJogador != null)
+                {
+                    DroneAtaque ataque = instancia.AddComponent<DroneAtaque>();
+                    ataque.Configurar(droneUfo, cameraJogador, cameraJogador, placarDaRodada, projetilDosDrones, avisoDeDrones);
+                }
+#endif
+                dronesGerados.Add(instancia);
+                continue;
+            }
 
             if (raioAleatorio > 0f)
             {
@@ -257,11 +365,38 @@ public class NaveMae : MonoBehaviour
                 pos += new Vector3(r.x, 0f, r.y);
             }
 
-            if (paiDosSpawns != null)
-                Instantiate(prefabParaSpawnar, pos, Quaternion.identity, paiDosSpawns);
-            else
-                Instantiate(prefabParaSpawnar, pos, Quaternion.identity);
+            GameObject drone = Instantiate(prefabParaSpawnar, pos, Quaternion.identity, paiDosSpawns);
+            dronesGerados.Add(drone);
         }
+        liberandoDrones = false;
+    }
+
+    public void ResetarOndasDeDrones()
+    {
+        PararLiberacaoDeDrones();
+        liberacaoSuspensa = false;
+        ondasLiberadas = 0;
+        avisouNestaPassagem = false;
+    }
+
+    public void PararLiberacaoDeDrones()
+    {
+        if (liberandoDrones) StopAllCoroutines();
+        liberandoDrones = false;
+        liberacaoSuspensa = true;
+        OcultarAvisoDaOnda();
+    }
+
+    private void OnDisable()
+    {
+        OcultarAvisoDaOnda();
+        if (liberandoDrones) StopAllCoroutines();
+        liberandoDrones = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (alertaDaOnda != null) Destroy(alertaDaOnda.gameObject);
     }
 
     private void GirarNoEixoZ(Transform obj)
@@ -274,10 +409,10 @@ public class NaveMae : MonoBehaviour
     {
         if (pas == null || rotIni == null) return;
 
-        // Se o array foi redimensionado depois do Awake, não estoura o índice
+        // Se o array foi redimensionado depois do Awake, nï¿½o estoura o ï¿½ndice
         int total = Mathf.Min(pas.Length, rotIni.Length);
 
-        // Normaliza o eixo uma vez só (antes era recalculado a cada pá)
+        // Normaliza o eixo uma vez sï¿½ (antes era recalculado a cada pï¿½)
         Vector3 eixo = eixoLocalRotacao.sqrMagnitude > 0.0001f ? eixoLocalRotacao.normalized : Vector3.right;
 
         for (int i = 0; i < total; i++)

@@ -11,11 +11,13 @@ public class SaveRecords : MonoBehaviour
     {
         public string nome;
         public int pontuacao;
+        public int duracaoMs;
 
-        public RecordData(string nome, int pontuacao)
+        public RecordData(string nome, int pontuacao, int duracaoMs)
         {
             this.nome = nome;
             this.pontuacao = pontuacao;
+            this.duracaoMs = duracaoMs;
         }
     }
 
@@ -28,6 +30,7 @@ public class SaveRecords : MonoBehaviour
 
     private const string PrefixoNome = "record_nome_";
     private const string PrefixoScore = "record_score_";
+    private const string PrefixoDuracao = "record_duracao_ms_";
 
     // Mesmo resultado do pt-BR ("1.234"), mas sem depender dos dados de cultura da plataforma
     // (new CultureInfo("pt-BR") pode lançar exceção em builds com globalização invariante).
@@ -47,7 +50,7 @@ public class SaveRecords : MonoBehaviour
     /// <summary>
     /// Adiciona um novo record, ordena por pontuação e mantém apenas o Top 10.
     /// </summary>
-    public void RegistrarNovoRecord(string nomeJogador, int novaPontuacao)
+    public void RegistrarNovoRecord(string nomeJogador, int novaPontuacao, int duracaoMs)
     {
         if (string.IsNullOrWhiteSpace(nomeJogador))
             nomeJogador = nomePadrao;
@@ -59,11 +62,12 @@ public class SaveRecords : MonoBehaviour
 
         List<RecordData> records = CarregarRecordsDaMemoria();
 
-        records.Add(new RecordData(nomeJogador.Trim(), novaPontuacao));
+        records.Add(new RecordData(nomeJogador.Trim(), novaPontuacao, Mathf.Max(0, duracaoMs)));
 
-        // OrderByDescending é estável: em empate, quem já estava no placar fica na frente
+        // OrderByDescending é estável: em empate de pontos e duração, a ordem antiga é preservada
         records = records
             .OrderByDescending(r => r.pontuacao)
+            .ThenByDescending(r => r.duracaoMs)
             .Take(maxRecords)
             .ToList();
 
@@ -97,6 +101,7 @@ public class SaveRecords : MonoBehaviour
         }
 
         List<RecordData> records = new List<RecordData>();
+        List<RecordData> anteriores = CarregarRecordsDaMemoria();
 
         for (int i = 0; i < recordObjects.Count && i < maxRecords; i++)
         {
@@ -135,11 +140,15 @@ public class SaveRecords : MonoBehaviour
             if (!temPontuacao)
                 continue;
 
-            records.Add(new RecordData(nome, pontuacao));
+            int indiceAnterior = anteriores.FindIndex(r => r.nome == nome && r.pontuacao == pontuacao);
+            int duracaoMs = indiceAnterior >= 0 ? anteriores[indiceAnterior].duracaoMs : -1;
+            if (indiceAnterior >= 0) anteriores.RemoveAt(indiceAnterior);
+            records.Add(new RecordData(nome, pontuacao, duracaoMs));
         }
 
         records = records
             .OrderByDescending(r => r.pontuacao)
+            .ThenByDescending(r => r.duracaoMs)
             .Take(maxRecords)
             .ToList();
 
@@ -157,6 +166,7 @@ public class SaveRecords : MonoBehaviour
         {
             PlayerPrefs.DeleteKey(PrefixoNome + i);
             PlayerPrefs.DeleteKey(PrefixoScore + i);
+            PlayerPrefs.DeleteKey(PrefixoDuracao + i);
         }
 
         PlayerPrefs.Save();
@@ -180,12 +190,14 @@ public class SaveRecords : MonoBehaviour
                 if (string.IsNullOrWhiteSpace(nome))
                     nome = nomePadrao;
 
-                records.Add(new RecordData(nome, pontuacao));
+                int duracaoMs = PlayerPrefs.GetInt(PrefixoDuracao + i, -1);
+                records.Add(new RecordData(nome, pontuacao, duracaoMs));
             }
         }
 
         return records
             .OrderByDescending(r => r.pontuacao)
+            .ThenByDescending(r => r.duracaoMs)
             .Take(maxRecords)
             .ToList();
     }
@@ -199,6 +211,7 @@ public class SaveRecords : MonoBehaviour
         {
             PlayerPrefs.DeleteKey(PrefixoNome + i);
             PlayerPrefs.DeleteKey(PrefixoScore + i);
+            PlayerPrefs.DeleteKey(PrefixoDuracao + i);
         }
 
         for (int i = 0; i < records.Count && i < maxRecords; i++)
@@ -208,6 +221,7 @@ public class SaveRecords : MonoBehaviour
 
             PlayerPrefs.SetString(PrefixoNome + i, nome);
             PlayerPrefs.SetInt(PrefixoScore + i, pontuacao);
+            PlayerPrefs.SetInt(PrefixoDuracao + i, records[i].duracaoMs);
         }
 
         PlayerPrefs.Save();

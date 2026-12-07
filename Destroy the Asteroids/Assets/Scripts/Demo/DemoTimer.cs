@@ -1,77 +1,55 @@
-using UnityEngine;
 using TMPro;
-using UnityEngine.SceneManagement;
+using UnityEngine;
 
 public class DemoTimer : MonoBehaviour
 {
-    [Header("Configurações do Tempo")]
-    [SerializeField] private float demoDuration = 300f;
-
-    [Header("UI do Cronômetro")]
+    [SerializeField, Min(1f)] private float demoDuration = 300f;
     [SerializeField] private TextMeshProUGUI timerText;
+    [SerializeField] private GameOver resultadoDaRodada;
 
     private float timeRemaining;
-    private float lastDisplayedTime = -1f;
-    private bool isTimerActive = false;
-    private bool demoEnded = false;
+    private int lastDisplayedTime = -1;
 
-    private void Start()
+    private void Awake()
     {
-        timeRemaining = demoDuration;
-        UpdateTimerUI(forceUpdate: true);
-        enabled = false; // só ativa quando for começar
-    }
-
-    private void Update()
-    {
-        if (!isTimerActive || demoEnded) return;
-
-        timeRemaining -= Time.unscaledDeltaTime;
-
-        if (timeRemaining <= 0f)
-        {
-            timeRemaining = 0f;
-            UpdateTimerUI(forceUpdate: true);
-            EndDemo();
-            return;
-        }
-
-        UpdateTimerUI();
-    }
-
-    private void UpdateTimerUI(bool forceUpdate = false)
-    {
-        if (!timerText) return;
-
-        float roundedTime = Mathf.Floor(timeRemaining);
-        if (forceUpdate || roundedTime != lastDisplayedTime)
-        {
-            lastDisplayedTime = roundedTime;
-            timerText.text = roundedTime > 0f ? $" {FormatTime(roundedTime)}" : "";
-        }
-    }
-
-    private static string FormatTime(float time)
-    {
-        int minutes = (int)(time / 60);
-        int seconds = (int)(time % 60);
-        return $"{minutes:00}:{seconds:00}";
-    }
-
-    private void EndDemo()
-    {
-        if (demoEnded) return;
-
-        demoEnded = true;
-        enabled = false;
-        SceneManager.LoadScene("GameOver");
+        StopTimer();
     }
 
     public void StartTimer()
     {
-        if (isTimerActive) return;
-
-        isTimerActive = true;
+#if DESTROY_ASTEROIDS_DEMO
+        timeRemaining = demoDuration;
+        lastDisplayedTime = -1;
+        UpdateTimerUI();
         enabled = true;
+#endif
+    }
+
+    public void StopTimer()
+    {
+        enabled = false;
+        if (timerText != null) timerText.text = string.Empty;
+    }
+
+    private void Update()
+    {
+        timeRemaining = Mathf.Max(0f, timeRemaining - Time.deltaTime);
+        if (timeRemaining > 0f)
+        {
+            UpdateTimerUI();
+            return;
+        }
+
+        StopTimer();
+        if (resultadoDaRodada != null) resultadoDaRodada.EncerrarPorTempo();
+    }
+
+    private void UpdateTimerUI()
+    {
+        int seconds = Mathf.CeilToInt(timeRemaining);
+        if (timerText == null || seconds == lastDisplayedTime) return;
+
+        lastDisplayedTime = seconds;
+        timerText.text = $"{seconds / 60:00}:{seconds % 60:00}";
     }
 }

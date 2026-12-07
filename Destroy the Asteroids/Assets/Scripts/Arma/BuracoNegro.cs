@@ -1,143 +1,171 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 public class BuracoNegro : MonoBehaviour
 {
-    [Header("Configuração de Áudio")]
-    [Tooltip("Áudio reproduzido ao colidir com um asteroide.")]
     [SerializeField] private AudioClip collisionSound;
+    [SerializeField] private GameObject popupPontuacao;
+    [SerializeField, Min(0.1f)] private float tempoDeVida = 10f;
+    [SerializeField, Min(1f)] private float velocidadeDeViagem = 400f;
+    [SerializeField, Min(1f)] private float escalaMaxima = 800f;
+    [SerializeField, Min(1f)] private float raioDeAtracao = 2200f;
+    [SerializeField, Min(1f)] private float velocidadeDeAtracao = 1550f;
+    [SerializeField, Min(1f)] private float raioDeAbsorcao = 75f;
+    [SerializeField, Range(1, 8)] private int capturasSimultaneas = 8;
+    [SerializeField, Range(1, 12)] private int maximoCapturas = 12;
 
-    [Header("Tempo de Vida")]
-    [Tooltip("Tempo em segundos antes que o objeto seja destruído.")]
-    [SerializeField] private float lifeTime = 10f;
+    private const int PontosPorAsteroide = 50;
+    private const int MaximoAbsorcoesPorQuadro = 2;
+    private const float IntervaloDeBusca = 0.1f;
 
-    [Header("Configuração de Movimento")]
-    [Tooltip("Direção do movimento do objeto.")]
-    [SerializeField] private Vector3 movementDirection = Vector3.forward;
-    [Tooltip("Velocidade de movimento do objeto.")]
-    [SerializeField] private float movementSpeed = 5f;
+    private static readonly ProfilerMarker CapturaMarker = new ProfilerMarker("BuracoNegro.Captura");
+    private static readonly ProfilerMarker AtracaoMarker = new ProfilerMarker("BuracoNegro.Atracao");
+    private static BuracoNegro ativo;
+    public static bool PodeDisparar => ativo == null;
 
-    [Header("Configuração de Atração")]
-    [Tooltip("Raio de atração do buraco negro.")]
-    [SerializeField] private float attractionRadius = 10f;
-    [Tooltip("Aceleração (m/s²) aplicada nos asteroides em direção ao centro.")]
-    [SerializeField] private float attractionForce = 50f;
-
-    private const float IntervaloBuscaAtracao = 0.2f;
-
-    private PontoController gameController;
+    private readonly List<AsteroidHit> capturados = new List<AsteroidHit>(8);
+    private PontoController placar;
     private AudioSource audioSource;
+    private Vector3 direcao;
+    private float tempoEmVoo;
+    private UniversalAdditionalCameraData cameraUrp;
+    private CameraOverrideOption texturaAnterior;
+    private float proximaBusca;
+    private float intensidadeDoImpacto;
+    private int totalAbsorvido;
 
-    // Asteroides dentro do raio (atualizado a cada 0.2s); a força é aplicada no FixedUpdate
-    private readonly List<Rigidbody> asteroidesAtraidos = new List<Rigidbody>();
-
-    private void Start()
+    private void Awake()
     {
-        gameController = FindFirstObjectByType<PontoController>();
-        if (gameController == null)
+        if (!PodeDisparar)
         {
-            Debug.LogError("GameController não encontrado! Certifique-se de que há um GameController na cena.", this);
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+            return;
         }
 
-        // Obs.: "??" não funciona corretamente com objetos Unity, por isso TryGetComponent
-        if (!TryGetComponent(out audioSource))
+        ativo = this;
+        direcao = transform.forward;
+        transform.localScale = Vector3.one * 0.1f;
+        Camera cameraPrincipal = Camera.main;
+        if (cameraPrincipal != null && cameraPrincipal.TryGetComponent(out cameraUrp))
         {
-            audioSource = gameObject.AddComponent<AudioSource>();
+            texturaAnterior = cameraUrp.requiresColorOption;
+            cameraUrp.requiresColorOption = CameraOverrideOption.On;
         }
-
-        Destroy(gameObject, lifeTime);
-
-        // Busca de asteroides com intervalo otimizado
-        InvokeRepeating(nameof(AttractAsteroids), 0f, IntervaloBuscaAtracao);
+        placar = FindFirstObjectByType<PontoController>();
+        if (TryGetComponent(out audioSource))
+        {
+            audioSource.spatialBlend = 0.2f;
+            audioSource.dopplerLevel = 0f;
+            audioSource.volume = 0.6f;
+        }
     }
 
     private void Update()
     {
-        MoveObject();
-    }
-
-    private void FixedUpdate()
-    {
-        AplicarAtracao();
-    }
-
-    private void MoveObject()
-    {
-        transform.Translate(movementDirection * movementSpeed * Time.deltaTime, Space.World);
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Asteroid"))
+        if (placar != null && placar.RodadaEncerrada)
         {
-            DestroyAsteroid(other.gameObject);
+            Encerrar(false);
+            return;
+        }
+
+        float deltaTime = Time.deltaTime;
+        if (deltaTime <= 0f) return;
+        tempoEmVoo += deltaTime;
+        if (tempoEmVoo >= tempoDeVida)
+        {
+            Encerrar(true);
+            return;
+        }
+
+        transform.position += direcao * (velocidadeDeViagem * deltaTime);
+        float progresso = tempoEmVoo / tempoDeVida;
+        float progressoCrescimento = Mathf.Clamp01(progresso / 0.90f);
+        float crescimento = Mathf.Lerp(0.1f, escalaMaxima, progressoCrescimento * progressoCrescimento);
+        float fechamento = 1f - Mathf.SmoothStep(0f, 1f, (progresso - 0.90f) / 0.10f);
+        intensidadeDoImpacto = Mathf.MoveTowards(intensidadeDoImpacto, 0f, deltaTime * 3f);
+        transform.localScale = Vector3.one * (crescimento * fechamento * (1f + intensidadeDoImpacto * 0.08f));
+
+        using (AtracaoMarker.Auto()) MoverAsteroides(deltaTime);
+        if (progresso >= 0.10f && progresso < 0.80f && Time.time >= proximaBusca && capturados.Count < capturasSimultaneas
+            && totalAbsorvido + capturados.Count < maximoCapturas)
+        {
+            proximaBusca = Time.time + IntervaloDeBusca;
+            using (CapturaMarker.Auto()) CapturarAsteroide(Mathf.Lerp(400f, raioDeAtracao, progresso));
         }
     }
 
-    private void DestroyAsteroid(GameObject asteroid)
+    private void CapturarAsteroide(float alcance)
     {
-        if (asteroid != null)
-        {
-            PlayCollisionSound();
+        AsteroidHit alvo = AsteroidHit.EncontrarParaCaptura(transform.position, alcance * alcance);
+        if (alvo == null) return;
 
-            if (gameController != null)
-                gameController.UpdatePlayerScore(50);
-
-            Destroy(asteroid);
-        }
+        alvo.CapturarPeloBuracoNegro(this);
+        capturados.Add(alvo);
     }
 
-    private void PlayCollisionSound()
+    private void MoverAsteroides(float deltaTime)
     {
-        if (audioSource != null && collisionSound != null)
+        int absorvidos = 0;
+        float raioAoQuadrado = raioDeAbsorcao * raioDeAbsorcao;
+        Vector3 centro = transform.position;
+        for (int i = capturados.Count - 1; i >= 0; i--)
         {
-            audioSource.PlayOneShot(collisionSound);
-        }
-    }
-
-    // Atualiza a lista de asteroides ao alcance (chamado via InvokeRepeating)
-    private void AttractAsteroids()
-    {
-        asteroidesAtraidos.Clear();
-
-        Collider[] colliders = Physics.OverlapSphere(transform.position, attractionRadius);
-
-        foreach (Collider col in colliders)
-        {
-            if (col.CompareTag("Asteroid") && col.TryGetComponent(out Rigidbody asteroidRigidbody))
+            AsteroidHit alvo = capturados[i];
+            if (alvo == null || !alvo.isActiveAndEnabled || alvo.EstaDestruido)
             {
-                asteroidesAtraidos.Add(asteroidRigidbody);
+                capturados.RemoveAt(i);
+                continue;
             }
+
+            Vector3 proximaPosicao = Vector3.MoveTowards(alvo.transform.position, centro, velocidadeDeAtracao * deltaTime);
+            if ((proximaPosicao - centro).sqrMagnitude <= raioAoQuadrado)
+            {
+                if (absorvidos >= MaximoAbsorcoesPorQuadro) continue;
+
+                capturados.RemoveAt(i);
+                if (alvo.ConsumirPeloBuracoNegro(this)) absorvidos++;
+                continue;
+            }
+
+            alvo.transform.position = proximaPosicao;
         }
+
+        if (absorvidos == 0) return;
+
+        totalAbsorvido += absorvidos;
+        if (placar != null) placar.UpdatePlayerScore(absorvidos * PontosPorAsteroide);
+        intensidadeDoImpacto = 1f;
+        if (audioSource != null && collisionSound != null && !audioSource.isPlaying)
+            audioSource.PlayOneShot(collisionSound);
     }
 
-    // Força aplicada a cada passo de física. Antes ela era multiplicada por Time.deltaTime
-    // e aplicada só a cada 0.2s, o que tornava a atração praticamente nula.
-    private void AplicarAtracao()
+    private void Encerrar(bool exibirPontuacao)
     {
-        for (int i = 0; i < asteroidesAtraidos.Count; i++)
+        if (exibirPontuacao && totalAbsorvido > 0)
+            AsteroidHit.ExibirPontuacao(popupPontuacao, transform.position, totalAbsorvido * PontosPorAsteroide);
+
+        gameObject.SetActive(false);
+        Destroy(gameObject);
+    }
+
+    private void OnDisable()
+    {
+        if (ativo == this) ativo = null;
+        if (cameraUrp != null) cameraUrp.requiresColorOption = texturaAnterior;
+        foreach (AsteroidHit alvo in capturados)
         {
-            Rigidbody asteroide = asteroidesAtraidos[i];
-
-            // Asteroide destruído desde a última busca
-            if (asteroide == null) continue;
-
-            Vector3 directionToCenter = (transform.position - asteroide.position).normalized;
-            asteroide.AddForce(directionToCenter * attractionForce, ForceMode.Acceleration);
+            if (alvo != null) alvo.LiberarDoBuracoNegro(this);
         }
-    }
-
-    private void OnValidate()
-    {
-        lifeTime = Mathf.Max(0.1f, lifeTime);
-        movementSpeed = Mathf.Max(0f, movementSpeed);
-        attractionRadius = Mathf.Max(0f, attractionRadius);
-        attractionForce = Mathf.Max(0f, attractionForce);
+        capturados.Clear();
     }
 
     private void OnDrawGizmosSelected()
     {
-        Gizmos.color = new Color(0, 0, 1, 0.3f); // Azul transparente
-        Gizmos.DrawSphere(transform.position, attractionRadius);
+        Gizmos.color = new Color(0.6f, 0.35f, 1f);
+        Gizmos.DrawLine(transform.position, transform.position + transform.forward * (velocidadeDeViagem * tempoDeVida));
+        Gizmos.DrawWireSphere(transform.position, raioDeAtracao);
     }
 }

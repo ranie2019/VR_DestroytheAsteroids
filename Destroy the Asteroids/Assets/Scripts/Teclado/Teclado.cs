@@ -194,8 +194,21 @@ public class Teclado : MonoBehaviour
             return;
         }
 
+        if (placarRecords.EditandoLocalizacao)
+        {
+            if (placarRecords.ConfirmarLocalizacao(nomeLimpo)) ResetarTextoDigitado();
+            processandoEnter = false;
+            return;
+        }
+
         // Ligação com o sistema de placar
-        placarRecords.ConfirmarNomeDoJogador(nomeLimpo);
+        if (!placarRecords.ConfirmarNomeDoJogador(nomeLimpo))
+        {
+            processandoEnter = false;
+            return;
+        }
+
+        ResetarTextoDigitado();
 
         if (botaoEnter && tecladoRaiz != null)
         {
@@ -210,8 +223,6 @@ public class Teclado : MonoBehaviour
     private IEnumerator FinalizarTecladoComDelay()
     {
         yield return new WaitForSecondsRealtime(DelayFinalizar);
-
-        ResetarTextoDigitado();
 
         if (tecladoRaiz != null)
         {

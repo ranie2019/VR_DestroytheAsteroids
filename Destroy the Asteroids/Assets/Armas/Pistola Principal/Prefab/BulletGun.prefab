@@ -9,13 +9,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6024138145026662710}
-  - component: {fileID: 3836781082371502774}
-  - component: {fileID: 8387173896445906387}
   - component: {fileID: 604552497800198006}
   - component: {fileID: 5768421570384330718}
-  - component: {fileID: 5789283206421474771}
   - component: {fileID: 2128236660391945446}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: BulletGun
   m_TagString: Laser
   m_Icon: {fileID: 0}
@@ -32,9 +29,10 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -647.0664, y: 0.010973681, z: 1740.14}
-  m_LocalScale: {x: 0.056950744, y: 0.023787757, z: 0.69565547}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 8077399452001454312}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &3836781082371502774
@@ -43,7 +41,7 @@ MeshFilter:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5828822694952543620}
+  m_GameObject: {fileID: 8077399452001454311}
   m_Mesh: {fileID: 4711208715938537054, guid: 0380c8751014446c2b1751fd9b659040, type: 3}
 --- !u!23 &8387173896445906387
 MeshRenderer:
@@ -51,7 +49,7 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5828822694952543620}
+  m_GameObject: {fileID: 8077399452001454311}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -134,13 +132,13 @@ BoxCollider:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 256
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.0000002, y: 2, z: 1.0000001}
+  m_Size: {x: 0.24, y: 0.24, z: 0.7}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!95 &5789283206421474771
 Animator:
@@ -149,7 +147,7 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5828822694952543620}
+  m_GameObject: {fileID: 8077399452001454311}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: ae5c396853534da4b87b4dc0e04eed01, type: 2}
@@ -178,3 +176,38 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   lifeTime: 20
   velocidade: 7500
+  manterTrajetoriaReta: 1
+--- !u!1 &8077399452001454311
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8077399452001454312}
+  - component: {fileID: 3836781082371502774}
+  - component: {fileID: 8387173896445906387}
+  - component: {fileID: 5789283206421474771}
+  m_Layer: 8
+  m_Name: Visual do tiro
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8077399452001454312
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8077399452001454311}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.056950744, y: 0.023787757, z: 0.69565547}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6024138145026662710}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

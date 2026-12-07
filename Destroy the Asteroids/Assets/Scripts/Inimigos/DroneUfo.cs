@@ -1,275 +1,235 @@
 using UnityEngine;
-using System.Linq;
+using System.Collections.Generic;
 
 public class DroneUfo : MonoBehaviour
 {
-    [Header("Pontos do caminho (Transforms)")]
+    [Header("Pontos do caminho")]
     public Transform[] pontos;
-
-    [Header("Auto-herdar pontos (para clones)")]
-    [Tooltip("Se true, quando o clone nascer e estiver sem pontos, ele tenta herdar automaticamente.")]
     public bool autoHerdarPontos = true;
-
-    [Tooltip("Nome do objeto na cena que contém os pontos como filhos (ex: 'Drone Caminho').")]
     public string nomeDoCaminhoNaCena = "Drone Caminho";
 
     [Header("Movimento")]
+    [Tooltip("Velocidade usada quando a faixa abaixo estÃ¡ zerada.")]
     public float velocidade = 5f;
+    [SerializeField, Min(0f)] private float velocidadeMinima;
+    [SerializeField, Min(0f)] private float velocidadeMaxima;
+    [SerializeField, Min(0.1f)] private float aceleracao = 160f;
+    [SerializeField, Min(1f)] private float curvaGrausPorSegundo = 110f;
+    [SerializeField, Min(0f)] private float dispersaoNaRota = 140f;
+    [SerializeField, Min(0f)] private float tempoDeVida;
     public float distanciaParaChegar = 0.2f;
 
-    [Header("Rotação (opcional)")]
+    [Header("RotaÃ§Ã£o")]
     public bool rotacionarParaDirecao = true;
     public float velocidadeRotacao = 8f;
 
     [Header("Regras de escolha")]
     public bool evitarRepetirMesmoPonto = true;
-
-    [Tooltip("Evita escolher um novo ponto muito perto da posição atual do drone.")]
     public float distanciaMinimaNovoAlvo = 1f;
-
-    [Tooltip("Número máximo de tentativas para achar um ponto melhor.")]
     public int maxTentativasEscolha = 10;
 
-    // Intervalo (s) entre novas tentativas de herdar pontos quando o drone ainda está sem caminho
-    private const float IntervaloNovaTentativaPontos = 1f;
-
+    private static readonly Dictionary<(int, string), Transform[]> caminhos = new();
     private int indiceAtual = -1;
+    private int primeiroPonto = -1;
     private Transform alvo;
-    private float proximaTentativaPontos;
+    private Transform alvoDeInvestida;
 
-    // Cache global: se um Drone tiver pontos preenchidos, os clones usam.
-    private static Transform[] pontosCache;
+    public void DefinirAlvoDeInvestida(Transform jogador) => alvoDeInvestida = jogador;
+    private Vector3 desvioDoAlvo;
+    private Vector3 direcaoAtual;
+    private float velocidadeDeCruzeiro;
+    private float velocidadeDoTrecho;
+    private float velocidadeAtual;
+    private float fimDaSaida;
+    private float trocarAlvoEm;
+    private float proximaBusca;
 
-    // Com "Enter Play Mode" sem recarregar o domínio, os estáticos não são zerados sozinhos
+    private float Minima => velocidadeMaxima > 0f ? velocidadeMinima : velocidade;
+    private float Maxima => velocidadeMaxima > 0f ? Mathf.Max(velocidadeMaxima, Minima) : velocidade;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetarEstaticos()
-    {
-        pontosCache = null;
-    }
+    private static void ResetarEstaticos() => caminhos.Clear();
 
-    private void Awake()
+    public void PrepararSaida(Vector3 direcao, float faixaDeVelocidade, int pontoInicial)
     {
-        PrepararPontosSePrecisar();
-    }
-
-    private void OnEnable()
-    {
-        PrepararPontosSePrecisar();
+        direcaoAtual = direcao.normalized;
+        primeiroPonto = pontoInicial;
+        velocidadeDeCruzeiro = Mathf.Lerp(Minima, Maxima, faixaDeVelocidade);
+        velocidadeAtual = Mathf.Max(Minima, velocidadeDeCruzeiro * 0.55f);
+        velocidadeDoTrecho = velocidadeDeCruzeiro;
+        fimDaSaida = Time.time + Random.Range(0.45f, 1.1f);
+        if (rotacionarParaDirecao && direcaoAtual.sqrMagnitude > 0f)
+            transform.rotation = Quaternion.LookRotation(direcaoAtual);
     }
 
     private void Start()
     {
-        if (pontos != null && pontos.Length > 0)
-            EscolherNovoAlvo();
+        if (tempoDeVida > 0f) Destroy(gameObject, tempoDeVida);
+        if (direcaoAtual.sqrMagnitude == 0f)
+            PrepararSaida(transform.forward, Random.value, -1);
     }
 
     private void Update()
     {
-        if (pontos == null || pontos.Length == 0)
-        {
-            // Se o caminho ainda não existia quando o drone nasceu, tenta de novo de tempos em tempos
-            if (autoHerdarPontos && Time.time >= proximaTentativaPontos)
-            {
-                proximaTentativaPontos = Time.time + IntervaloNovaTentativaPontos;
-                PrepararPontosSePrecisar();
+        float agora = Time.time;
+        Vector3 posicao = transform.position;
 
-                if (pontos != null && pontos.Length > 0)
-                    EscolherNovoAlvo();
+        if (agora >= fimDaSaida && alvoDeInvestida != null)
+        {
+            Vector3 rumo = alvoDeInvestida.position - posicao;
+            if (rumo.sqrMagnitude > 0.0001f)
+                direcaoAtual = Vector3.RotateTowards(direcaoAtual, rumo.normalized,
+                    curvaGrausPorSegundo * Mathf.Deg2Rad * Time.deltaTime, 0f);
+        }
+        else if (agora >= fimDaSaida)
+        {
+            if (alvo == null && agora >= proximaBusca)
+            {
+                proximaBusca = agora + 1f;
+                PrepararPontosSePrecisar();
+                EscolherNovoAlvo();
             }
 
-            return;
+            if (alvo != null)
+            {
+                Vector3 rumo = alvo.position + desvioDoAlvo - posicao;
+                float chegada = Mathf.Max(distanciaParaChegar, velocidadeAtual * 0.32f);
+                if (rumo.sqrMagnitude <= chegada * chegada || agora >= trocarAlvoEm)
+                {
+                    EscolherNovoAlvo();
+                    if (alvo != null) rumo = alvo.position + desvioDoAlvo - posicao;
+                }
+
+                if (alvo != null && rumo.sqrMagnitude > 0.0001f)
+                    direcaoAtual = Vector3.RotateTowards(direcaoAtual, rumo.normalized,
+                        curvaGrausPorSegundo * Mathf.Deg2Rad * Time.deltaTime, 0f);
+            }
+            else if (TemPontosValidos(pontos))
+            {
+                // MantÃ©m a posiÃ§Ã£o quando sÃ³ hÃ¡ um ponto e ele jÃ¡ foi alcanÃ§ado.
+                return;
+            }
         }
 
-        if (alvo == null)
+        velocidadeAtual = Mathf.MoveTowards(velocidadeAtual, velocidadeDoTrecho, aceleracao * Time.deltaTime);
+        transform.position = posicao + direcaoAtual * (velocidadeAtual * Time.deltaTime);
+
+        if (rotacionarParaDirecao && direcaoAtual.sqrMagnitude > 0.0001f)
         {
-            EscolherNovoAlvo();
-            if (alvo == null) return;
-        }
-
-        Vector3 direcao = alvo.position - transform.position;
-        float dist = direcao.magnitude;
-
-        // Se chegou, escolhe outro alvo
-        if (dist <= distanciaParaChegar)
-        {
-            EscolherNovoAlvo();
-
-            if (alvo == null) return;
-
-            direcao = alvo.position - transform.position;
-            dist = direcao.magnitude;
-
-            // Se ainda assim estiver colado no novo alvo, sai
-            if (dist <= 0.0001f) return;
-        }
-
-        // Move sem passar do alvo
-        transform.position = Vector3.MoveTowards(
-            transform.position,
-            alvo.position,
-            velocidade * Time.deltaTime
-        );
-
-        if (rotacionarParaDirecao && direcao.sqrMagnitude > 0.0001f)
-        {
-            Quaternion rot = Quaternion.LookRotation(direcao.normalized, Vector3.up);
-            float fator = Mathf.Clamp01(velocidadeRotacao * Time.deltaTime);
-            transform.rotation = Quaternion.Slerp(transform.rotation, rot, fator);
+            Quaternion rotacao = Quaternion.LookRotation(direcaoAtual);
+            transform.rotation = Quaternion.Slerp(transform.rotation, rotacao,
+                1f - Mathf.Exp(-velocidadeRotacao * Time.deltaTime));
         }
     }
 
-    // ====== IMPORTANTE: clones herdam pontos aqui ======
     private void PrepararPontosSePrecisar()
     {
-        // Se este Drone já tem pontos válidos, salva no cache e pronto.
-        if (TemPontosValidos(pontos))
+        if (TemPontosValidos(pontos) || !autoHerdarPontos) return;
+
+        var chave = (gameObject.scene.handle, nomeDoCaminhoNaCena);
+        if (caminhos.TryGetValue(chave, out Transform[] caminho) && TemPontosValidos(caminho))
         {
-            pontosCache = pontos;
+            pontos = caminho;
             return;
         }
 
-        if (!autoHerdarPontos) return;
-
-        // 1) Tenta usar cache
-        if (TemPontosValidos(pontosCache))
+        GameObject raiz = string.IsNullOrEmpty(nomeDoCaminhoNaCena) ? null : GameObject.Find(nomeDoCaminhoNaCena);
+        if (raiz != null && raiz.scene == gameObject.scene && raiz.transform.childCount > 0)
         {
-            pontos = pontosCache;
+            caminho = new Transform[raiz.transform.childCount];
+            for (int i = 0; i < caminho.Length; i++) caminho[i] = raiz.transform.GetChild(i);
+            pontos = caminhos[chave] = caminho;
             return;
         }
 
-        // 2) Tenta copiar de outro DroneUfo na cena que tenha pontos
-        var outros = FindObjectsByType<DroneUfo>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        DroneUfo outro = null;
-
-        for (int i = 0; i < outros.Length; i++)
+        foreach (DroneUfo outro in FindObjectsByType<DroneUfo>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            if (outros[i] != this && TemPontosValidos(outros[i].pontos))
-            {
-                outro = outros[i];
-                break;
-            }
-        }
+            if (outro == this || outro.gameObject.scene != gameObject.scene
+                || outro.nomeDoCaminhoNaCena != nomeDoCaminhoNaCena || !TemPontosValidos(outro.pontos)) continue;
 
-        if (outro != null)
-        {
-            pontos = outro.pontos;
-            pontosCache = pontos;
+            pontos = caminhos[chave] = outro.pontos;
             return;
-        }
-
-        // 3) Tenta pegar do objeto "Drone Caminho" (filhos viram pontos)
-        var caminho = GameObject.Find(nomeDoCaminhoNaCena);
-        if (caminho != null)
-        {
-            var filhos = caminho.GetComponentsInChildren<Transform>(true)
-                .Where(t => t != caminho.transform)
-                .OrderBy(t => NomeParaNumero(t.name))
-                .ToArray();
-
-            if (TemPontosValidos(filhos))
-            {
-                pontos = filhos;
-                pontosCache = pontos;
-            }
         }
     }
 
-    private bool TemPontosValidos(Transform[] arr)
+    private static bool TemPontosValidos(Transform[] caminho)
     {
-        if (arr == null || arr.Length == 0) return false;
-
-        for (int i = 0; i < arr.Length; i++)
-        {
-            if (arr[i] == null) return false;
-        }
-
-        return true;
-    }
-
-    private int NomeParaNumero(string nome)
-    {
-        int n;
-        if (int.TryParse(nome, out n)) return n;
-        return int.MaxValue;
+        if (caminho == null) return false;
+        foreach (Transform ponto in caminho)
+            if (ponto != null) return true;
+        return false;
     }
 
     private void EscolherNovoAlvo()
     {
+        alvo = null;
         if (pontos == null || pontos.Length == 0) return;
 
-        Transform melhorPonto = null;
+        if (primeiroPonto >= 0)
+        {
+            int indice = primeiroPonto % pontos.Length;
+            primeiroPonto = -1;
+            if (pontos[indice] != null)
+            {
+                DefinirAlvo(indice);
+                return;
+            }
+        }
+
+        int inicio = Random.Range(0, pontos.Length);
         int melhorIndice = -1;
-
-        int tentativas = Mathf.Max(1, maxTentativasEscolha);
-
-        for (int tentativa = 0; tentativa < tentativas; tentativa++)
+        float melhorDistancia = 0f;
+        float distanciaMinima = Mathf.Max(distanciaMinimaNovoAlvo, distanciaParaChegar);
+        for (int i = 0; i < pontos.Length; i++)
         {
-            int novoIndice = Random.Range(0, pontos.Length);
+            int indice = (inicio + i) % pontos.Length;
+            if (pontos[indice] == null || (evitarRepetirMesmoPonto && indice == indiceAtual)) continue;
 
-            if (evitarRepetirMesmoPonto && pontos.Length > 1 && novoIndice == indiceAtual)
-                continue;
-
-            Transform candidato = pontos[novoIndice];
-            if (candidato == null) continue;
-
-            float distDoDrone = Vector3.Distance(transform.position, candidato.position);
-
-            // tenta evitar pontos muito perto
-            if (distDoDrone >= distanciaMinimaNovoAlvo)
+            float distancia = (pontos[indice].position - transform.position).sqrMagnitude;
+            if (distancia >= distanciaMinima * distanciaMinima && i < maxTentativasEscolha)
             {
-                melhorPonto = candidato;
-                melhorIndice = novoIndice;
-                break;
+                DefinirAlvo(indice);
+                return;
             }
 
-            // guarda pelo menos alguma opção caso não ache uma ideal
-            if (melhorPonto == null)
+            if (distancia > melhorDistancia)
             {
-                melhorPonto = candidato;
-                melhorIndice = novoIndice;
+                melhorIndice = indice;
+                melhorDistancia = distancia;
             }
         }
 
-        // Se todas as tentativas foram descartadas (sorteou sempre o mesmo ponto ou pontos nulos),
-        // pega o primeiro ponto válido em vez de ficar sem alvo
-        if (melhorPonto == null)
-        {
-            for (int i = 0; i < pontos.Length; i++)
-            {
-                if (pontos[i] == null) continue;
-                if (evitarRepetirMesmoPonto && pontos.Length > 1 && i == indiceAtual) continue;
-
-                melhorPonto = pontos[i];
-                melhorIndice = i;
-                break;
-            }
-        }
-
-        if (melhorPonto != null)
-        {
-            indiceAtual = melhorIndice;
-            alvo = melhorPonto;
-        }
+        if (melhorIndice >= 0 && melhorDistancia > distanciaParaChegar * distanciaParaChegar)
+            DefinirAlvo(melhorIndice);
     }
 
-    // Opcional: se você quiser setar via spawner também
+    private void DefinirAlvo(int indice)
+    {
+        indiceAtual = indice;
+        alvo = pontos[indice];
+        desvioDoAlvo = Random.insideUnitSphere * dispersaoNaRota;
+        velocidadeDoTrecho = Mathf.Clamp(velocidadeDeCruzeiro * Random.Range(0.83f, 1.17f), Minima, Maxima);
+
+        float distancia = Vector3.Distance(transform.position, alvo.position + desvioDoAlvo);
+        trocarAlvoEm = Time.time + 2f + distancia / Mathf.Max(1f, velocidadeDoTrecho) * 1.6f;
+    }
+
     public void SetPontos(Transform[] novosPontos)
     {
         pontos = novosPontos;
-
-        if (TemPontosValidos(pontos))
-        {
-            pontosCache = pontos;
-            EscolherNovoAlvo();
-        }
+        indiceAtual = -1;
+        alvo = null;
+        proximaBusca = 0f;
     }
 
     private void OnValidate()
     {
-        velocidade = Mathf.Max(velocidade, 0f);
-        distanciaParaChegar = Mathf.Max(distanciaParaChegar, 0.01f);
-        velocidadeRotacao = Mathf.Max(velocidadeRotacao, 0f);
-        distanciaMinimaNovoAlvo = Mathf.Max(distanciaMinimaNovoAlvo, 0f);
-        maxTentativasEscolha = Mathf.Max(maxTentativasEscolha, 1);
+        velocidade = Mathf.Max(0f, velocidade);
+        velocidadeMinima = Mathf.Max(0f, velocidadeMinima);
+        if (velocidadeMaxima > 0f) velocidadeMaxima = Mathf.Max(velocidadeMinima, velocidadeMaxima);
+        distanciaParaChegar = Mathf.Max(0.01f, distanciaParaChegar);
+        velocidadeRotacao = Mathf.Max(0f, velocidadeRotacao);
+        distanciaMinimaNovoAlvo = Mathf.Max(0f, distanciaMinimaNovoAlvo);
+        maxTentativasEscolha = Mathf.Max(1, maxTentativasEscolha);
     }
 }

@@ -41,7 +41,7 @@ public class BulletReta : MonoBehaviour
         // Se for o alvo, destrói o alvo
         if (collision.gameObject.CompareTag(tagAlvo))
         {
-            Destroy(collision.gameObject);
+            AsteroidHit.DestruirAlvo(collision.gameObject);
         }
 
         // Independente do que for, a bala se destrói

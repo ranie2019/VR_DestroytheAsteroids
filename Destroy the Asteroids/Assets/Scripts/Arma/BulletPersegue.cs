@@ -7,8 +7,8 @@ public class BulletPersegue : MonoBehaviour
     [Tooltip("Tag do alvo que a bala deve perseguir.")]
     [SerializeField] private string tagAlvo = "Asteroid";
 
-    [Header("Configurações")]
-    [Tooltip("Tempo máximo de vida da bala (se não colidir, ela se destrói sozinha).")]
+    [Header("Configuraï¿½ï¿½es")]
+    [Tooltip("Tempo mï¿½ximo de vida da bala (se nï¿½o colidir, ela se destrï¿½i sozinha).")]
     [SerializeField] private float tempoDeVida = 5f;
 
     [Tooltip("Velocidade da bala (m/s).")]
@@ -33,6 +33,7 @@ public class BulletPersegue : MonoBehaviour
         Destroy(gameObject, tempoDeVida);
 
         alvo = EncontrarAlvoMaisProximo();
+        proximaBusca = Time.time + IntervaloBusca;
     }
 
     private void FixedUpdate()
@@ -59,27 +60,7 @@ public class BulletPersegue : MonoBehaviour
     }
 
     private Transform EncontrarAlvoMaisProximo()
-    {
-        GameObject[] alvos = GameObject.FindGameObjectsWithTag(tagAlvo);
-
-        Transform melhor = null;
-        float menorDistSqr = float.MaxValue;
-        Vector3 pos = transform.position;
-
-        foreach (var obj in alvos)
-        {
-            if (!obj || !obj.activeInHierarchy) continue;
-
-            float distSqr = (obj.transform.position - pos).sqrMagnitude;
-            if (distSqr < menorDistSqr)
-            {
-                menorDistSqr = distSqr;
-                melhor = obj.transform;
-            }
-        }
-
-        return melhor;
-    }
+        => AsteroidHit.EncontrarAlvo(tagAlvo, transform.position);
 
     private void OnTriggerEnter(Collider other)
     {
@@ -91,7 +72,7 @@ public class BulletPersegue : MonoBehaviour
         Impactar(collision.gameObject);
     }
 
-    // Trigger e colisão usam a mesma lógica; a flag evita processar duas vezes
+    // Trigger e colisï¿½o usam a mesma lï¿½gica; a flag evita processar duas vezes
     private void Impactar(GameObject outro)
     {
         if (destruida) return;
@@ -99,13 +80,13 @@ public class BulletPersegue : MonoBehaviour
 
         destruida = true;
 
-        // Se for o alvo: destrói alvo + bala
+        // Se for o alvo: destrï¿½i alvo + bala
         if (outro.CompareTag(tagAlvo))
         {
-            Destroy(outro);
+            AsteroidHit.DestruirAlvo(outro);
         }
 
-        // Qualquer colisão: bala se destrói
+        // Qualquer colisï¿½o: bala se destrï¿½i
         Destroy(gameObject);
     }
 }

@@ -7,9 +7,12 @@ public class PlacarRecords : MonoBehaviour
 
     [Header("Persistência dos records")]
     [SerializeField] private SaveRecords saveRecords;
+    [SerializeField] private PlacarOnlineClient placarOnline;
 
     private int pontuacaoFinalPendente = -1;
     private bool aguardandoNome = false;
+    private int duracaoFinalMs;
+    public event System.Action NomeConfirmado;
 
     private void Awake()
     {
@@ -46,7 +49,9 @@ public class PlacarRecords : MonoBehaviour
         }
 
         pontuacaoFinalPendente = pontoController.GetPontosFinais();
+        duracaoFinalMs = pontoController.DuracaoFinalMs;
         aguardandoNome = true;
+        if (placarOnline != null) placarOnline.MostrarFimDaRodada();
     }
 
     /// <summary>
@@ -54,41 +59,31 @@ public class PlacarRecords : MonoBehaviour
     /// Exemplo:
     /// placarRecords.ConfirmarNomeDoJogador("RANIE");
     /// </summary>
-    public void ConfirmarNomeDoJogador(string nomeJogador)
+    public bool ConfirmarNomeDoJogador(string nomeJogador)
     {
-        if (saveRecords == null)
-        {
-            Debug.LogWarning("PlacarRecords: SaveRecords não foi atribuído; o record não foi salvo.");
-            return;
-        }
+        if (saveRecords == null || !aguardandoNome || pontuacaoFinalPendente < 0
+            || string.IsNullOrWhiteSpace(nomeJogador)) return false;
 
-        if (!aguardandoNome || pontuacaoFinalPendente < 0)
-        {
-            Debug.LogWarning("PlacarRecords: não há pontuação pendente. Chame RegistrarPontuacaoFinal() quando o jogo acabar, antes de confirmar o nome.");
-            return;
-        }
-
-        // Nome vazio é tratado pelo SaveRecords (usa o nomePadrao dele)
-        string nomeLimpo = string.IsNullOrWhiteSpace(nomeJogador) ? "" : nomeJogador.Trim();
-
-        saveRecords.RegistrarNovoRecord(nomeLimpo, pontuacaoFinalPendente);
-
+        saveRecords.RegistrarNovoRecord(nomeJogador.Trim(), pontuacaoFinalPendente, duracaoFinalMs);
+        if (placarOnline != null) placarOnline.RegistrarResultado(nomeJogador.Trim(), pontuacaoFinalPendente, duracaoFinalMs);
         pontuacaoFinalPendente = -1;
         aguardandoNome = false;
-    }
-
-    /// <summary>
-    /// Cancela a pontuação pendente atual.
-    /// </summary>
-    public void CancelarPontuacaoPendente()
-    {
-        pontuacaoFinalPendente = -1;
-        aguardandoNome = false;
+        NomeConfirmado?.Invoke();
+        return true;
     }
 
     /// <summary>
     /// Retorna se existe pontuação aguardando nome.
     /// </summary>
+    public bool EditandoLocalizacao => placarOnline != null && placarOnline.EditandoLocalizacao;
+
+    public bool ConfirmarLocalizacao(string texto) => placarOnline != null && placarOnline.ConfirmarLocalizacao(texto);
+
+    public void OcultarPlacarOnline()
+    {
+        if (placarOnline != null) placarOnline.Ocultar();
+    }
+
     public bool EstaAguardandoNome()
     {
         return aguardandoNome;

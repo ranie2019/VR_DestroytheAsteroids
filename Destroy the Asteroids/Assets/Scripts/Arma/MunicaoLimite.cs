@@ -23,6 +23,12 @@ public class MunicaoLimite : MonoBehaviour
     private List<AudioSource> audioSourcePool;
     private int currentAudioSourceIndex = 0;
     private InputAction dispararAction;
+    private bool disparaBuracoNegro;
+
+    private void Awake()
+    {
+        disparaBuracoNegro = bulletPrefab != null && bulletPrefab.TryGetComponent(out BuracoNegro _);
+    }
 
     private void OnEnable()
     {
@@ -70,11 +76,16 @@ public class MunicaoLimite : MonoBehaviour
         if (municaoAtual <= 0 || bulletPrefab == null || bulletSpawnPoints == null)
             return;
 
+        if (disparaBuracoNegro && !BuracoNegro.PodeDisparar) return;
+
+        bool disparou = false;
         foreach (Transform spawnPoint in bulletSpawnPoints)
         {
             if (spawnPoint != null)
             {
                 GameObject bullet = Instantiate(bulletPrefab, spawnPoint.position, spawnPoint.rotation);
+                disparou = true;
+                if (disparaBuracoNegro) break;
 
                 // Mesma direção para balas baseadas em AutoDestroy
                 if (bullet.TryGetComponent(out AutoDestroy autoDestroy))
@@ -89,6 +100,8 @@ public class MunicaoLimite : MonoBehaviour
                 }
             }
         }
+
+        if (!disparou) return;
 
         PlayDisparoSFX();
         municaoAtual--;

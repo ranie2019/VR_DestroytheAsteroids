@@ -4954,9 +4954,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4052942327766511867}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 6487.9766, y: -1990.3032, z: -2927.1614}
-  m_LocalScale: {x: 3, y: 3, z: 3}
+  m_LocalScale: {x: 3.6099, y: 3.6099, z: 3.6099}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4052942327766674649}
@@ -5008,10 +5008,18 @@ MonoBehaviour:
   autoHerdarPontos: 1
   nomeDoCaminhoNaCena: Drone Caminho
   velocidade: 200
+  velocidadeMinima: 140
+  velocidadeMaxima: 400
+  aceleracao: 160
+  curvaGrausPorSegundo: 110
+  dispersaoNaRota: 140
+  tempoDeVida: 90
   distanciaParaChegar: 0.2
   rotacionarParaDirecao: 1
   velocidadeRotacao: 8
   evitarRepetirMesmoPonto: 1
+  distanciaMinimaNovoAlvo: 1
+  maxTentativasEscolha: 10
 --- !u!114 &6482091339396759781
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5031,6 +5039,7 @@ MonoBehaviour:
   audioVolume: 1
   popupCanvas: {fileID: 9011070306959793057, guid: d9f405dc6602b5446adc6ffa9acd8daf,
     type: 3}
+  popupLifetime: 0
 --- !u!82 &3377463208017811044
 AudioSource:
   m_ObjectHideFlags: 0

@@ -5,3 +5,10 @@ ShaderIncludeImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 213197
+  packageName: Unity URP Terrain | Terrain Sample Project
+  packageVersion: 1.0.3
+  assetPath: Assets/Samples/Shader Graph/17.3.0/Common/Subgraphs/PseudoSubsurface.hlsl
+  uploadId: 996076

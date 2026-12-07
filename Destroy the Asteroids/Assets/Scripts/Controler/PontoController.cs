@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using TMPro;
 
 public class PontoController : MonoBehaviour
@@ -17,6 +17,34 @@ public class PontoController : MonoBehaviour
     [SerializeField] private string chaveRecordeSalvo = "recordeSalvo";
 
     private int pontosAtuais = 0;
+    private bool rodadaEncerrada;
+    private double inicioDaRodada = -1d;
+    public int DuracaoFinalMs { get; private set; }
+    public int RecordeAntesDaRodada { get; private set; }
+    public int VersaoDaRodada { get; private set; }
+    public int AsteroidesDerrubados { get; private set; }
+    public int DronesDerrubados { get; private set; }
+
+    public void RegistrarDerrubada(bool drone)
+    {
+        if (rodadaEncerrada || inicioDaRodada < 0d) return;
+        if (drone) DronesDerrubados++;
+        else AsteroidesDerrubados++;
+    }
+
+    public bool RodadaEncerrada => rodadaEncerrada;
+    public bool RodadaEmAndamento => !rodadaEncerrada && inicioDaRodada >= 0d;
+
+    public bool TentarEncerrarRodada()
+    {
+        if (rodadaEncerrada) return false;
+
+        rodadaEncerrada = true;
+        double duracaoMs = inicioDaRodada < 0d ? 0d : (Time.timeAsDouble - inicioDaRodada) * 1000d;
+        DuracaoFinalMs = (int)System.Math.Clamp(duracaoMs, 0d, int.MaxValue);
+        SalvarRecordePendente();
+        return true;
+    }
     private int maiorPontuacao = 0;
 
     // Há um recorde novo gravado na memória do PlayerPrefs que ainda não foi enviado ao disco
@@ -63,6 +91,8 @@ public class PontoController : MonoBehaviour
     /// </summary>
     public void AddPontos(int pontos)
     {
+        if (rodadaEncerrada) return;
+
         long novaPontuacao = (long)pontosAtuais + pontos;
         pontosAtuais = (int)System.Math.Clamp(novaPontuacao, 0L, int.MaxValue);
 
@@ -163,6 +193,13 @@ public class PontoController : MonoBehaviour
     /// </summary>
     public void ResetarPontuacao()
     {
+        rodadaEncerrada = false;
+        inicioDaRodada = Time.timeAsDouble;
+        RecordeAntesDaRodada = maiorPontuacao;
+        DuracaoFinalMs = 0;
+        VersaoDaRodada++;
+        AsteroidesDerrubados = 0;
+        DronesDerrubados = 0;
         pontosAtuais = 0;
         AtualizarPlacarUI();
     }

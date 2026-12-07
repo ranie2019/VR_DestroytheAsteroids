@@ -30,6 +30,7 @@ public class Disparo : MonoBehaviour
     [SerializeField] private bool mostrarDebug = false;
 
     private AudioSource audioSource;
+    private PontoController placar;
     private float nextFireTime = 0f;
 
     private void Awake()
@@ -38,6 +39,7 @@ public class Disparo : MonoBehaviour
             audioSource = gameObject.AddComponent<AudioSource>();
 
         audioSource.playOnAwake = false;
+        placar = FindFirstObjectByType<PontoController>();
     }
 
     public void LaserGunFire()
@@ -82,6 +84,8 @@ public class Disparo : MonoBehaviour
         if (bullet.TryGetComponent(out AutoDestroy bulletScript))
         {
             bulletScript.DefinirDirecao(direcaoDisparo);
+            if (placar != null && placar.RodadaEmAndamento)
+                bulletScript.VincularARodada(placar);
         }
 
         // Collider pode estar no próprio objeto ou em um filho do prefab

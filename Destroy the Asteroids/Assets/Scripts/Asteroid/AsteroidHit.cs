@@ -1,35 +1,174 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 
 public class AsteroidHit : MonoBehaviour
 {
-    [Header("Configurações de Destruição")]
-    [SerializeField] private GameObject asteroidExplosion; // Prefab da explosão
-    [SerializeField] private float explosionLifetime = 2f; // Tempo de vida da explosão
+    [Header("Configuraï¿½ï¿½es de Destruiï¿½ï¿½o")]
+    [SerializeField] private GameObject asteroidExplosion; // Prefab da explosï¿½o
+    [SerializeField] private float explosionLifetime = 2f; // Tempo de vida da explosï¿½o
     [SerializeField] private float asteroidDestroyDelay = 0f; // Tempo antes de destruir o asteroide
 
-    [Header("Áudio")]
-    [SerializeField] private AudioClip explosionSound; // Som da explosão
+    [Header("ï¿½udio")]
+    [SerializeField] private AudioClip explosionSound; // Som da explosï¿½o
     [SerializeField] private float audioVolume = 1f;
 
-    [Header("Referências Externas")]
-    [SerializeField] private GameObject popupCanvas; // Prefab do popup de pontuação
+    [Header("Referï¿½ncias Externas")]
+    [SerializeField] private GameObject popupCanvas; // Prefab do popup de pontuaï¿½ï¿½o
 
-    [Tooltip("Tempo para destruir o popup. 0 = não destrói (use 0 se o prefab já tem auto-destruição).")]
+    [Tooltip("Tempo para destruir o popup. 0 = nï¿½o destrï¿½i (use 0 se o prefab jï¿½ tem auto-destruiï¿½ï¿½o).")]
     [SerializeField] private float popupLifetime = 0f;
 
-    // Referências compartilhadas por todos os asteroides (evita Find em cada instância).
-    // Se o objeto for destruído (troca de cena, por exemplo), a checagem "== null" do Unity
-    // detecta e a referência é buscada de novo.
+    // Referï¿½ncias compartilhadas por todos os asteroides (evita Find em cada instï¿½ncia).
+    // Se o objeto for destruï¿½do (troca de cena, por exemplo), a checagem "== null" do Unity
+    // detecta e a referï¿½ncia ï¿½ buscada de novo.
     private static PontoController s_gameController;
     private static Transform s_playerTransform;
 
-    // Avisos de configuração aparecem uma vez só, para não lotar o Console
+    // Avisos de configuraï¿½ï¿½o aparecem uma vez sï¿½, para nï¿½o lotar o Console
     private static bool s_avisouExplosaoAusente;
     private static bool s_avisouPopupAusente;
     private static bool s_avisouPlayerAusente;
 
+    private static readonly HashSet<AsteroidHit> asteroidesAtivos = new HashSet<AsteroidHit>();
     private bool jaDestruido;
+    private Rigidbody corpo;
+    private BuracoNegro buracoQueCapturou;
+    private Vector3 velocidadeAntesDaCaptura;
+    private Vector3 rotacaoAntesDaCaptura;
+    private bool colisoesAntesDaCaptura;
+    private RigidbodyInterpolation interpolacaoAntesDaCaptura;
+    private CollisionDetectionMode deteccaoAntesDaCaptura;
+    public bool EstaDestruido => jaDestruido;
+    public bool EstaCapturado => buracoQueCapturou != null;
+
+    private void OnEnable() => asteroidesAtivos.Add(this);
+    private void OnDisable()
+    {
+        asteroidesAtivos.Remove(this);
+        if (buracoQueCapturou != null) LiberarDoBuracoNegro(buracoQueCapturou);
+    }
+
+    public static AsteroidHit EncontrarParaCaptura(Vector3 centro, float alcanceAoQuadrado)
+    {
+        AsteroidHit maisProximo = null;
+        foreach (AsteroidHit alvo in asteroidesAtivos)
+        {
+            if (alvo == null || alvo.jaDestruido || alvo.buracoQueCapturou != null
+                || alvo.corpo == null || alvo.corpo.isKinematic || !alvo.CompareTag("Asteroid")) continue;
+
+            float distancia = (alvo.corpo.position - centro).sqrMagnitude;
+            if (distancia > alcanceAoQuadrado) continue;
+
+            alcanceAoQuadrado = distancia;
+            maisProximo = alvo;
+        }
+        return maisProximo;
+    }
+
+    public void CapturarPeloBuracoNegro(BuracoNegro buraco)
+    {
+        buracoQueCapturou = buraco;
+        velocidadeAntesDaCaptura = corpo.linearVelocity;
+        rotacaoAntesDaCaptura = corpo.angularVelocity;
+        colisoesAntesDaCaptura = corpo.detectCollisions;
+        interpolacaoAntesDaCaptura = corpo.interpolation;
+        deteccaoAntesDaCaptura = corpo.collisionDetectionMode;
+
+        corpo.detectCollisions = false;
+        corpo.collisionDetectionMode = CollisionDetectionMode.Discrete;
+        corpo.interpolation = RigidbodyInterpolation.None;
+        corpo.isKinematic = true;
+    }
+
+    public void LiberarDoBuracoNegro(BuracoNegro buraco)
+    {
+        if (buracoQueCapturou != buraco) return;
+
+        buracoQueCapturou = null;
+        corpo.position = transform.position;
+        corpo.isKinematic = false;
+        corpo.collisionDetectionMode = deteccaoAntesDaCaptura;
+        corpo.interpolation = interpolacaoAntesDaCaptura;
+        corpo.linearVelocity = velocidadeAntesDaCaptura;
+        corpo.angularVelocity = rotacaoAntesDaCaptura;
+        corpo.detectCollisions = colisoesAntesDaCaptura;
+    }
+
+    public bool ConsumirPeloBuracoNegro(BuracoNegro buraco)
+    {
+        if (buracoQueCapturou != buraco || jaDestruido) return false;
+
+        jaDestruido = true;
+        RegistrarDerrubada();
+        buracoQueCapturou = null;
+        gameObject.SetActive(false);
+        Destroy(gameObject);
+        return true;
+    }
+
+    public static Transform EncontrarAlvo(string tagAlvo, Vector3 origem)
+    {
+        Transform melhor = null;
+        float menorDistancia = float.PositiveInfinity;
+        if (tagAlvo == "Asteroid")
+        {
+            foreach (AsteroidHit alvo in asteroidesAtivos)
+            {
+                if (alvo != null && !alvo.jaDestruido && alvo.buracoQueCapturou == null && alvo.CompareTag(tagAlvo))
+                    ConsiderarAlvo(alvo.transform);
+            }
+
+            if (melhor != null) return melhor;
+        }
+
+        foreach (GameObject alvo in GameObject.FindGameObjectsWithTag(tagAlvo))
+        {
+            if (!alvo.TryGetComponent(out AsteroidHit impacto) || (!impacto.jaDestruido && impacto.buracoQueCapturou == null))
+                ConsiderarAlvo(alvo.transform);
+        }
+        return melhor;
+
+        void ConsiderarAlvo(Transform candidato)
+        {
+            float distancia = (candidato.position - origem).sqrMagnitude;
+            if (distancia >= menorDistancia) return;
+            menorDistancia = distancia;
+            melhor = candidato;
+        }
+    }
+
+    public static AsteroidHit EncontrarImpactoIminente(Collider superficie, float segundos, out float tempoAteImpacto)
+    {
+        AsteroidHit ameaca = null;
+        float menorTempo = segundos;
+        foreach (AsteroidHit alvo in asteroidesAtivos)
+        {
+            if (alvo == null || alvo.jaDestruido || alvo.buracoQueCapturou != null
+                || alvo.corpo == null || !alvo.CompareTag("Asteroid")) continue;
+
+            Vector3 velocidade = alvo.corpo.linearVelocity;
+            float rapidez = velocidade.magnitude;
+            if (rapidez <= 0.01f) continue;
+
+            Ray rota = new Ray(alvo.corpo.position, velocidade / rapidez);
+            if (!superficie.Raycast(rota, out RaycastHit impacto, rapidez * menorTempo)) continue;
+
+            menorTempo = impacto.distance / rapidez;
+            ameaca = alvo;
+        }
+        tempoAteImpacto = ameaca != null ? menorTempo : float.PositiveInfinity;
+        return ameaca;
+    }
+
+    public static bool DestruirAlvo(GameObject alvo, int? pontos = null)
+    {
+        AsteroidHit impacto = alvo.GetComponentInParent<AsteroidHit>();
+        if (impacto != null) return impacto.Destruir(pontos);
+
+        Destroy(alvo);
+        return true;
+    }
 
     private static PontoController GameController
     {
@@ -59,16 +198,17 @@ public class AsteroidHit : MonoBehaviour
 
     private void Awake()
     {
+        TryGetComponent(out corpo);
         if (asteroidExplosion == null && !s_avisouExplosaoAusente)
         {
             s_avisouExplosaoAusente = true;
-            Debug.LogError("O prefab de explosão não foi atribuído ao campo 'Asteroid Explosion'!", this);
+            Debug.LogError("O prefab de explosï¿½o nï¿½o foi atribuï¿½do ao campo 'Asteroid Explosion'!", this);
         }
 
         if (popupCanvas == null && !s_avisouPopupAusente)
         {
             s_avisouPopupAusente = true;
-            Debug.LogError("O prefab do popup de pontuação não foi atribuído ao campo 'Popup Canvas'!", this);
+            Debug.LogError("O prefab do popup de pontuaï¿½ï¿½o nï¿½o foi atribuï¿½do ao campo 'Popup Canvas'!", this);
         }
     }
 
@@ -81,19 +221,22 @@ public class AsteroidHit : MonoBehaviour
         }
     }
 
-    public void HandleAsteroidDestruction()
-    {
-        // Evita explodir e pontuar duas vezes (dois tiros no mesmo frame, delay > 0, laser contínuo etc.)
-        if (jaDestruido) return;
-        jaDestruido = true;
+    public void HandleAsteroidDestruction() => Destruir(null);
 
-        // Toca o áudio
+    private bool Destruir(int? pontos)
+    {
+        // Evita explodir e pontuar duas vezes (dois tiros no mesmo frame, delay > 0, laser contï¿½nuo etc.)
+        if (jaDestruido || buracoQueCapturou != null) return false;
+        jaDestruido = true;
+        RegistrarDerrubada();
+
+        // Toca o ï¿½udio
         PlayExplosionSound();
 
-        // Instancia a explosão
+        // Instancia a explosï¿½o
         CreateExplosion();
 
-        int asteroidScore = CalculateScore();
+        int asteroidScore = pontos ?? CalculateScore();
         ShowScorePopup(asteroidScore);
 
         PontoController gameController = GameController;
@@ -104,15 +247,24 @@ public class AsteroidHit : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("GameController não encontrado. Não foi possível atualizar a pontuação!", this);
+            Debug.LogWarning("GameController nï¿½o encontrado. Nï¿½o foi possï¿½vel atualizar a pontuaï¿½ï¿½o!", this);
         }
 
         Destroy(gameObject, asteroidDestroyDelay);
+        return true;
+    }
+
+    private void RegistrarDerrubada()
+    {
+        PontoController placar = GameController;
+        if (placar == null) return;
+        if (TryGetComponent<DroneUfo>(out _)) placar.RegistrarDerrubada(drone: true);
+        else if (TryGetComponent<AsteroidMovement>(out _)) placar.RegistrarDerrubada(drone: false);
     }
 
     private void CreateExplosion()
     {
-        if (asteroidExplosion == null) return; // Já avisado no Awake
+        if (asteroidExplosion == null) return; // Jï¿½ avisado no Awake
 
         GameObject explosion = Instantiate(asteroidExplosion, transform.position, transform.rotation);
         Destroy(explosion, explosionLifetime);
@@ -134,7 +286,7 @@ public class AsteroidHit : MonoBehaviour
 
     private void ShowScorePopup(int score)
     {
-        if (popupCanvas == null) return; // Já avisado no Awake
+        if (popupCanvas == null) return; // Jï¿½ avisado no Awake
 
         Transform playerTransform = PlayerTransform;
 
@@ -143,14 +295,25 @@ public class AsteroidHit : MonoBehaviour
             if (!s_avisouPlayerAusente)
             {
                 s_avisouPlayerAusente = true;
-                Debug.LogWarning("Objeto com a tag 'Player' não encontrado. Não foi possível exibir o popup de pontuação.", this);
+                Debug.LogWarning("Objeto com a tag 'Player' nï¿½o encontrado. Nï¿½o foi possï¿½vel exibir o popup de pontuaï¿½ï¿½o.", this);
             }
             return;
         }
 
-        GameObject asteroidPopup = Instantiate(popupCanvas, transform.position, Quaternion.identity);
+        ExibirPontuacao(popupCanvas, transform.position, playerTransform, score, popupLifetime);
+    }
 
-        // Procura o texto no primeiro filho (como antes); se não houver, procura em qualquer filho
+    public static void ExibirPontuacao(GameObject prefab, Vector3 posicao, int score)
+    {
+        Transform jogador = PlayerTransform;
+        if (prefab != null && jogador != null) ExibirPontuacao(prefab, posicao, jogador, score, 0f);
+    }
+
+    private static void ExibirPontuacao(GameObject prefab, Vector3 posicao, Transform playerTransform, int score, float popupLifetime)
+    {
+        GameObject asteroidPopup = Instantiate(prefab, posicao, Quaternion.identity);
+
+        // Procura o texto no primeiro filho (como antes); se nï¿½o houver, procura em qualquer filho
         TextMeshProUGUI scoreText = asteroidPopup.transform.childCount > 0
             ? asteroidPopup.transform.GetChild(0).GetComponent<TextMeshProUGUI>()
             : null;
@@ -159,12 +322,13 @@ public class AsteroidHit : MonoBehaviour
             scoreText = asteroidPopup.GetComponentInChildren<TextMeshProUGUI>();
 
         if (scoreText != null)
-            scoreText.text = score.ToString();
+            scoreText.text = $"+{score:N0}";
         else
-            Debug.LogWarning("O prefab do popup não possui um TextMeshProUGUI.", popupCanvas);
+            Debug.LogWarning("O prefab do popup nï¿½o possui um TextMeshProUGUI.", prefab);
 
-        float scaleMultiplier = Vector3.Distance(transform.position, Vector3.zero) / 10f;
-        asteroidPopup.transform.localScale = transform.localScale * (scaleMultiplier / 2f);
+        float distancia = Vector3.Distance(posicao, playerTransform.position);
+        float tamanho = Mathf.Max(0.075f, distancia * 0.09f);
+        asteroidPopup.transform.localScale = Vector3.one * tamanho;
 
         Vector3 directionToPlayer = playerTransform.position - asteroidPopup.transform.position;
         if (directionToPlayer.sqrMagnitude > 0.0001f)

@@ -8,8 +8,11 @@ public class AutoDestroy : MonoBehaviour
 
     [Header("Velocidade da Bala")]
     public float velocidade = 2000f;
+    [SerializeField] private bool manterTrajetoriaReta;
 
     private Rigidbody rb;
+    private PontoController rodadaVinculada;
+    private int versaoDaRodada;
     private Vector3 direcaoInicial;
     private bool direcaoDefinida = false;
     private bool destruida = false;
@@ -18,16 +21,22 @@ public class AutoDestroy : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
 
-        // Evita rotação aleatória causada pela física
+        // Evita rotaï¿½ï¿½o aleatï¿½ria causada pela fï¿½sica
         rb.freezeRotation = true;
 
-        // Bala muito rápida: evita atravessar colliders (tunneling)
+        // Bala muito rï¿½pida: evita atravessar colliders (tunneling)
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        if (manterTrajetoriaReta)
+        {
+            rb.useGravity = false;
+            rb.linearDamping = 0f;
+            rb.maxLinearVelocity = Mathf.Max(rb.maxLinearVelocity, velocidade);
+        }
     }
 
     private void Start()
     {
-        // Se ninguém definiu a direção, usa fallback (segurança)
+        // Se ninguï¿½m definiu a direï¿½ï¿½o, usa fallback (seguranï¿½a)
         if (!direcaoDefinida)
         {
             direcaoInicial = transform.forward;
@@ -36,6 +45,24 @@ public class AutoDestroy : MonoBehaviour
         AplicarVelocidade();
 
         Destroy(gameObject, lifeTime);
+    }
+
+    public void VincularARodada(PontoController rodada)
+    {
+        rodadaVinculada = rodada;
+        versaoDaRodada = rodada.VersaoDaRodada;
+    }
+
+    private void FixedUpdate()
+    {
+        if (rodadaVinculada != null && (rodadaVinculada.RodadaEncerrada || rodadaVinculada.VersaoDaRodada != versaoDaRodada))
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+            return;
+        }
+        if (manterTrajetoriaReta && !destruida)
+            rb.linearVelocity = direcaoInicial * velocidade;
     }
 
     public void DefinirDirecao(Vector3 direcao)
@@ -49,7 +76,7 @@ public class AutoDestroy : MonoBehaviour
 
     private void AplicarVelocidade()
     {
-        // Garante que não tem lixo de física
+        // Garante que nï¿½o tem lixo de fï¿½sica
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 

@@ -4,7 +4,7 @@ using TMPro;
 
 public class PlayerDano : MonoBehaviour
 {
-    [Header("Configuração de Vida")]
+    [Header("Configuraï¿½ï¿½o de Vida")]
     [SerializeField] private int vidaInicial = 3;
     private int vidaAtual;
     [SerializeField] private TextMeshProUGUI vidaTextMeshPro;
@@ -18,7 +18,7 @@ public class PlayerDano : MonoBehaviour
     [Header("Objetos a Desabilitar")]
     [SerializeField] private GameObject[] objetosParaDesabilitar;
 
-    [Header("Áudio de Explosão")]
+    [Header("ï¿½udio de Explosï¿½o")]
     [SerializeField] private AudioClip explosionClip;
     [SerializeField] private AudioSource audioSource;
 
@@ -27,7 +27,7 @@ public class PlayerDano : MonoBehaviour
     [SerializeField] private float duracaoDanoImage = 0.5f;
     [SerializeField] private AudioClip danoClip;
 
-    [Header("Distância do Canvas de Dano")]
+    [Header("Distï¿½ncia do Canvas de Dano")]
     [SerializeField] private float distanciaDanoCanvas = 2f;
 
     [Header("Sistema de Placar")]
@@ -36,24 +36,55 @@ public class PlayerDano : MonoBehaviour
 
     private bool gameOverAtivo = false;
     private Camera mainCamera;
+    private PontoController pontoController;
+    [SerializeField] private AudioPlayer musicaDaRodada;
+    [SerializeField] private GameOver resultadoDaRodada;
+    private Color corNormalDaVida;
+    private bool vidaCritica;
+    [SerializeField, Min(0f)] private float intervaloEntreDanos = 0.85f;
+    private float proximoDano;
+    private float fimDoFeedback;
+    private CanvasGroup danoVisual;
 
     private void Start()
     {
         vidaAtual = vidaInicial;
+        if (vidaTextMeshPro != null) corNormalDaVida = vidaTextMeshPro.color;
         AtualizarUIVida();
         ValidateReferences();
 
         mainCamera = Camera.main;
+        pontoController = FindFirstObjectByType<PontoController>();
 
         if (danoCanvas != null)
         {
+            if (!danoCanvas.TryGetComponent(out danoVisual))
+                danoVisual = danoCanvas.gameObject.AddComponent<CanvasGroup>();
+            danoVisual.blocksRaycasts = false;
+            danoVisual.interactable = false;
             danoCanvas.gameObject.SetActive(false);
         }
     }
 
-    private void Update()
+    private void LateUpdate()
     {
-        if (danoCanvas != null && mainCamera != null)
+        if (vidaTextMeshPro != null && vidaCritica)
+        {
+            bool rodadaAtiva = pontoController == null || !pontoController.RodadaEncerrada;
+            float pulso = rodadaAtiva ? 0.68f + Mathf.Sin(Time.time * 5.4f) * 0.23f : 0f;
+            vidaTextMeshPro.color = Color.Lerp(corNormalDaVida, new Color(1f, 0.21f, 0.12f, corNormalDaVida.a), pulso);
+        }
+        if (danoVisual == null || !danoCanvas.gameObject.activeSelf) return;
+
+        float tempoRestante = fimDoFeedback - Time.time;
+        if (tempoRestante <= 0f)
+        {
+            danoCanvas.gameObject.SetActive(false);
+            return;
+        }
+
+        danoVisual.alpha = Mathf.Clamp01(tempoRestante / duracaoDanoImage);
+        if (mainCamera != null)
         {
             Vector3 playerPosition = transform.position;
             Vector3 cameraForward = mainCamera.transform.forward;
@@ -70,14 +101,18 @@ public class PlayerDano : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("Inimigo") && !gameOverAtivo)
+        if (collision.gameObject.CompareTag("Inimigo") && !gameOverAtivo
+            && (pontoController == null || !pontoController.RodadaEncerrada))
         {
+            if (Time.time < proximoDano) return;
+
+            proximoDano = Time.time + intervaloEntreDanos;
             vidaAtual--;
             AtualizarUIVida();
 
             Destroy(collision.gameObject);
 
-            StartCoroutine(ExibirDanoCanvas());
+            ExibirDanoCanvas();
             TocarSomDano();
 
             if (vidaAtual <= 0)
@@ -89,13 +124,16 @@ public class PlayerDano : MonoBehaviour
 
     private void AtualizarUIVida()
     {
+        vidaCritica = vidaAtual == 1;
+        if (musicaDaRodada != null) musicaDaRodada.DefinirUltimaVida(vidaCritica);
         if (vidaTextMeshPro != null)
         {
             vidaTextMeshPro.text = vidaAtual.ToString();
+            if (!vidaCritica) vidaTextMeshPro.color = corNormalDaVida;
         }
         else
         {
-            Debug.LogWarning("TextMeshProUGUI não atribuído!");
+            Debug.LogWarning("TextMeshProUGUI nï¿½o atribuï¿½do!");
         }
     }
 
@@ -103,12 +141,21 @@ public class PlayerDano : MonoBehaviour
     {
         if (gameOverAtivo) return;
 
+        if (pontoController != null && !pontoController.TentarEncerrarRodada()) return;
+
         gameOverAtivo = true;
+        if (resultadoDaRodada != null) resultadoDaRodada.ExibirResultado("OUT OF LIVES", pontoController);
+        if (musicaDaRodada != null) musicaDaRodada.PlayGameOverAudio();
+        DemoTimer timer = FindFirstObjectByType<DemoTimer>();
+        if (timer != null) timer.StopTimer();
 
         if (explosionClip != null && audioSource != null)
         {
             audioSource.PlayOneShot(explosionClip);
         }
+
+        if (pontoController != null) pontoController.PlacarOffline();
+        FindFirstObjectByType<PlacarRecords>()?.RegistrarPontuacaoFinal();
 
         ShowGameOverUI();
         FreezeSpawners();
@@ -129,12 +176,6 @@ public class PlayerDano : MonoBehaviour
             record.transform.position = new Vector3(-5.2f, 3.5f, 5.1f);
         }
 
-        // PREPARA SISTEMA DE PONTUAÇÃO
-        FindObjectOfType<PontoController>()?.PlacarOffline();
-
-        // REGISTRA PONTUAÇÃO FINAL
-        FindObjectOfType<PlacarRecords>()?.RegistrarPontuacaoFinal();
-
         Debug.Log("Game Over! O jogador perdeu todas as vidas.");
     }
 
@@ -147,7 +188,7 @@ public class PlayerDano : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("GameOver UI não atribuído!");
+            Debug.LogWarning("GameOver UI nï¿½o atribuï¿½do!");
         }
     }
 
@@ -194,17 +235,18 @@ public class PlayerDano : MonoBehaviour
     {
         vidaAtual = vidaInicial;
         gameOverAtivo = false;
+        proximoDano = 0f;
+        if (danoCanvas != null) danoCanvas.gameObject.SetActive(false);
         AtualizarUIVida();
     }
 
-    private System.Collections.IEnumerator ExibirDanoCanvas()
+    private void ExibirDanoCanvas()
     {
-        if (danoCanvas != null)
-        {
-            danoCanvas.gameObject.SetActive(true);
-            yield return new WaitForSeconds(duracaoDanoImage);
-            danoCanvas.gameObject.SetActive(false);
-        }
+        if (danoVisual == null || duracaoDanoImage <= 0f) return;
+
+        fimDoFeedback = Time.time + duracaoDanoImage;
+        danoVisual.alpha = 1f;
+        danoCanvas.gameObject.SetActive(true);
     }
 
     private void TocarSomDano()
@@ -218,18 +260,18 @@ public class PlayerDano : MonoBehaviour
     private void ValidateReferences()
     {
         if (asteroidSpawnerScripts.Length == 0)
-            Debug.LogWarning("Nenhum spawner de asteroides atribuído.");
+            Debug.LogWarning("Nenhum spawner de asteroides atribuï¿½do.");
 
         if (audioSource == null)
-            Debug.LogWarning("AudioSource não atribuído.");
+            Debug.LogWarning("AudioSource nï¿½o atribuï¿½do.");
 
         if (gameOverUI == null)
-            Debug.LogWarning("GameOver UI não atribuído.");
+            Debug.LogWarning("GameOver UI nï¿½o atribuï¿½do.");
 
         if (danoCanvas == null)
-            Debug.LogWarning("Canvas de Dano não atribuído.");
+            Debug.LogWarning("Canvas de Dano nï¿½o atribuï¿½do.");
 
         if (danoClip == null)
-            Debug.LogWarning("Áudio de Dano não atribuído.");
+            Debug.LogWarning("ï¿½udio de Dano nï¿½o atribuï¿½do.");
     }
 }

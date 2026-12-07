@@ -2,21 +2,21 @@ using UnityEngine;
 
 public class BulletExplosao : MonoBehaviour
 {
-    [Header("Configurações de Perseguição")]
+    [Header("Configuraï¿½ï¿½es de Perseguiï¿½ï¿½o")]
     [Tooltip("Velocidade da bala enquanto persegue o alvo.")]
     [SerializeField] private float velocidade = 20f;
 
-    [Tooltip("Tag do alvo que será perseguido.")]
+    [Tooltip("Tag do alvo que serï¿½ perseguido.")]
     [SerializeField] private string tagAlvo = "Asteroid";
 
-    [Header("Configurações de Explosão")]
-    [Tooltip("Prefab dos fragmentos gerados na explosão.")]
+    [Header("Configuraï¿½ï¿½es de Explosï¿½o")]
+    [Tooltip("Prefab dos fragmentos gerados na explosï¿½o.")]
     [SerializeField] private GameObject prefabFragmento;
 
-    [Tooltip("Número de fragmentos gerados na explosão.")]
+    [Tooltip("Nï¿½mero de fragmentos gerados na explosï¿½o.")]
     [SerializeField] private int quantidadeFragmentos = 5;
 
-    [Tooltip("Força aplicada aos fragmentos ao serem criados.")]
+    [Tooltip("Forï¿½a aplicada aos fragmentos ao serem criados.")]
     [SerializeField] private float forcaFragmentos = 5f;
 
     [Tooltip("Tempo de vida da bala em segundos.")]
@@ -34,8 +34,8 @@ public class BulletExplosao : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
 
-        // Com Rigidbody dinâmico, move por física (colisão confiável).
-        // Sem Rigidbody (ou kinematic), mantém o movimento original por transform.
+        // Com Rigidbody dinï¿½mico, move por fï¿½sica (colisï¿½o confiï¿½vel).
+        // Sem Rigidbody (ou kinematic), mantï¿½m o movimento original por transform.
         usaFisica = rb != null && !rb.isKinematic;
 
         if (rb != null)
@@ -49,25 +49,26 @@ public class BulletExplosao : MonoBehaviour
 
     private void Start()
     {
-        // Encontra o alvo mais próximo com a tag especificada
+        // Encontra o alvo mais prï¿½ximo com a tag especificada
         alvo = EncontrarAlvoMaisProximo();
+        proximaBusca = Time.time + IntervaloBusca;
 
-        // Destrói a bala após o tempo de vida
+        // Destrï¿½i a bala apï¿½s o tempo de vida
         Destroy(gameObject, tempoDeVida);
     }
 
     private void Update()
     {
+        if (usaFisica) return;
+
         if (alvo == null)
         {
-            // Caso o alvo seja destruído, tenta encontrar outro (com intervalo)
+            // Caso o alvo seja destruï¿½do, tenta encontrar outro (com intervalo)
             BuscarNovoAlvoSeNecessario();
             return;
         }
 
-        if (usaFisica) return;
-
-        // Movimento por transform (fallback sem física)
+        // Movimento por transform (fallback sem fï¿½sica)
         Vector3 direcao = (alvo.position - transform.position).normalized;
         transform.position += direcao * velocidade * Time.deltaTime;
         transform.LookAt(alvo);
@@ -102,11 +103,12 @@ public class BulletExplosao : MonoBehaviour
     {
         if (explodiu) return;
 
-        // Verifica se a bala colidiu com um alvo válido
+        // Verifica se a bala colidiu com um alvo vï¿½lido
         if (collision.gameObject.CompareTag(tagAlvo))
         {
             explodiu = true;
 
+            AsteroidHit.DestruirAlvo(collision.gameObject);
             Explodir();
 
             Destroy(gameObject);
@@ -117,19 +119,19 @@ public class BulletExplosao : MonoBehaviour
     {
         if (prefabFragmento == null)
         {
-            Debug.LogWarning("[BulletExplosao] prefabFragmento não foi atribuído; a explosão não gerou fragmentos.", this);
+            Debug.LogWarning("[BulletExplosao] prefabFragmento nï¿½o foi atribuï¿½do; a explosï¿½o nï¿½o gerou fragmentos.", this);
             return;
         }
 
         for (int i = 0; i < quantidadeFragmentos; i++)
         {
-            // Cria um fragmento no local da explosão
+            // Cria um fragmento no local da explosï¿½o
             GameObject fragmento = Instantiate(prefabFragmento, transform.position, Quaternion.identity);
 
-            // Nome único para depuração
+            // Nome ï¿½nico para depuraï¿½ï¿½o
             fragmento.name = $"Fragmento_{i + 1}";
 
-            // Adiciona uma força aleatória ao fragmento
+            // Adiciona uma forï¿½a aleatï¿½ria ao fragmento
             if (fragmento.TryGetComponent(out Rigidbody fragRb))
             {
                 Vector3 direcaoAleatoria = Random.onUnitSphere;
@@ -142,24 +144,5 @@ public class BulletExplosao : MonoBehaviour
     }
 
     private Transform EncontrarAlvoMaisProximo()
-    {
-        GameObject[] alvos = GameObject.FindGameObjectsWithTag(tagAlvo);
-        Transform alvoMaisProximo = null;
-        float menorDistSqr = float.MaxValue;
-        Vector3 pos = transform.position;
-
-        foreach (GameObject obj in alvos)
-        {
-            if (obj == null || !obj.activeInHierarchy) continue;
-
-            float distSqr = (obj.transform.position - pos).sqrMagnitude;
-            if (distSqr < menorDistSqr)
-            {
-                menorDistSqr = distSqr;
-                alvoMaisProximo = obj.transform;
-            }
-        }
-
-        return alvoMaisProximo;
-    }
+        => AsteroidHit.EncontrarAlvo(tagAlvo, transform.position);
 }

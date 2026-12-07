@@ -5,24 +5,122 @@ using System.Collections;
 public class AudioPlayer : MonoBehaviour
 {
     [Header("Audio Source")]
-    [Tooltip("Referência ao AudioSource que tocará os áudios.")]
+    [Tooltip("Referï¿½ncia ao AudioSource que tocarï¿½ os ï¿½udios.")]
     [SerializeField] private AudioSource audioSource;
 
     [Header("Audio Clips")]
-    [Tooltip("Áudios de introdução que serão tocados no início do jogo.")]
+    [Tooltip("ï¿½udios de introduï¿½ï¿½o que serï¿½o tocados no inï¿½cio do jogo.")]
     [SerializeField] private AudioClip[] introClips;
-    [Tooltip("Áudios principais do jogo que serão tocados após a introdução.")]
+    [Tooltip("ï¿½udios principais do jogo que serï¿½o tocados apï¿½s a introduï¿½ï¿½o.")]
     [SerializeField] private AudioClip[] mainGameClips;
-    [Tooltip("Áudio de Game Over que será tocado quando o jogo terminar.")]
+    [Tooltip("ï¿½udio de Game Over que serï¿½ tocado quando o jogo terminar.")]
     [SerializeField] private AudioClip gameOverClip;
 
-    [Header("Transições")]
-    [Tooltip("Duração do fade in/out em segundos.")]
+    [Header("Transiï¿½ï¿½es")]
+    [Tooltip("Duraï¿½ï¿½o do fade in/out em segundos.")]
     [SerializeField] private float fadeDuration = 1f;
 
     // Eventos para troca de estados do jogo
     public event Action OnGameStart;
     public event Action OnGameOver;
+
+    [Header("TensÃ£o")]
+    [SerializeField, Range(1f, 1.3f)] private float pitchMaximoDeImpacto = 1.16f;
+    [SerializeField, Range(0f, 1f)] private float volumeBatimento = 0.24f;
+    private AudioSource batimento;
+    private AudioClip clipeBatimento;
+    private Coroutine transicao;
+    private float pitchOriginal = 1f;
+    private float riscoTerra;
+    private float proximoBatimento;
+    private bool ultimaVida;
+    private bool musicaDeCombate;
+
+    private void Awake()
+    {
+        if (audioSource == null) return;
+
+        pitchOriginal = audioSource.pitch;
+        batimento = gameObject.AddComponent<AudioSource>();
+        batimento.playOnAwake = false;
+        batimento.spatialBlend = 0f;
+        batimento.volume = volumeBatimento;
+
+        const int amostrasPorSegundo = 24000;
+        var amostras = new float[9600];
+        for (int i = 0; i < amostras.Length; i++)
+        {
+            float t = (float)i / amostrasPorSegundo;
+            amostras[i] = Pulso(t, 63f) * 0.65f + Pulso(t - 0.135f, 51f) * 0.42f;
+        }
+
+        clipeBatimento = AudioClip.Create("Batimento de vida crÃ­tica", amostras.Length, 1, amostrasPorSegundo, false);
+        clipeBatimento.SetData(amostras, 0);
+    }
+
+    private static float Pulso(float tempo, float frequencia)
+    {
+        if (tempo < 0f) return 0f;
+        float envelope = Mathf.Min(1f, tempo * 240f) * Mathf.Exp(-tempo * 34f);
+        return Mathf.Sin(tempo * frequencia * Mathf.PI * 2f) * envelope;
+    }
+
+    public void TocarAvisoDeOnda(AudioClip aviso)
+    {
+        if (musicaDeCombate && aviso != null && audioSource != null)
+            audioSource.PlayOneShot(aviso, 0.38f);
+    }
+
+    public void DefinirRiscoTerra(float risco) => riscoTerra = Mathf.Clamp01(risco);
+
+    public void DefinirUltimaVida(bool ativa)
+    {
+        if (ultimaVida == ativa) return;
+        ultimaVida = ativa;
+        proximoBatimento = Time.time;
+        if (!ativa && batimento != null) batimento.Stop();
+    }
+
+    private void Update()
+    {
+        if (!musicaDeCombate) return;
+
+        float pitchAlvo = pitchOriginal * Mathf.Lerp(1f, pitchMaximoDeImpacto, riscoTerra);
+        audioSource.pitch = Mathf.MoveTowards(audioSource.pitch, pitchAlvo, Time.deltaTime * 0.20f);
+
+        if (!ultimaVida || batimento == null || Time.deltaTime <= 0f || Time.time < proximoBatimento) return;
+
+        batimento.PlayOneShot(clipeBatimento);
+        proximoBatimento = Time.time + Mathf.Lerp(0.92f, 0.61f, riscoTerra);
+    }
+
+    private void EncerrarTensao()
+    {
+        musicaDeCombate = false;
+        DefinirUltimaVida(false);
+        riscoTerra = 0f;
+        if (audioSource != null) audioSource.pitch = pitchOriginal;
+    }
+
+    private void OnDisable()
+    {
+        if (transicao != null) StopCoroutine(transicao);
+        transicao = null;
+        EncerrarTensao();
+    }
+
+    private void OnDestroy()
+    {
+        if (clipeBatimento != null) Destroy(clipeBatimento);
+    }
+
+    private void TocarComTransicao(AudioClip clip, bool combate)
+    {
+        if (transicao != null) StopCoroutine(transicao);
+        musicaDeCombate = false;
+        audioSource.pitch = pitchOriginal;
+        transicao = StartCoroutine(PlayWithFade(clip, combate));
+    }
 
     private void Start()
     {
@@ -34,7 +132,7 @@ public class AudioPlayer : MonoBehaviour
         if (audioSource != null && introClips.Length > 0)
         {
             AudioClip randomClip = introClips[UnityEngine.Random.Range(0, introClips.Length)];
-            StartCoroutine(PlayWithFade(randomClip, false)); // Sem loop para áudios de introdução
+            TocarComTransicao(randomClip, false); // Sem loop para ï¿½udios de introduï¿½ï¿½o
         }
     }
 
@@ -43,40 +141,45 @@ public class AudioPlayer : MonoBehaviour
         if (audioSource != null && mainGameClips.Length > 0)
         {
             AudioClip randomClip = mainGameClips[UnityEngine.Random.Range(0, mainGameClips.Length)];
-            StartCoroutine(PlayWithFade(randomClip, true)); // Com loop para áudios principais
+            TocarComTransicao(randomClip, true); // Com loop para ï¿½udios principais
         }
     }
 
     public void PlayGameOverAudio()
     {
+        EncerrarTensao();
         if (audioSource != null && gameOverClip != null)
         {
-            StartCoroutine(PlayWithFade(gameOverClip, false)); // Sem loop para áudio de Game Over
+            TocarComTransicao(gameOverClip, false); // Sem loop para ï¿½udio de Game Over
         }
     }
 
     public void StopMainGameAudio()
     {
+        EncerrarTensao();
         if (audioSource != null && audioSource.isPlaying && audioSource.clip != null &&
             Array.Exists(mainGameClips, clip => clip == audioSource.clip))
         {
-            StartCoroutine(FadeOutCoroutine(fadeDuration));
+            if (transicao != null) StopCoroutine(transicao);
+            transicao = StartCoroutine(FadeOutCoroutine(fadeDuration));
         }
     }
 
     private IEnumerator PlayWithFade(AudioClip clip, bool loop)
     {
-        // Faz o fade out do áudio atual
+        // Faz o fade out do ï¿½udio atual
         if (audioSource.isPlaying)
         {
-            yield return StartCoroutine(FadeOutCoroutine(fadeDuration));
+            yield return FadeOutCoroutine(fadeDuration);
         }
 
         // Troca o clipe e toca com fade in
         audioSource.clip = clip;
         audioSource.loop = loop;
+        musicaDeCombate = loop;
         audioSource.Play();
-        yield return StartCoroutine(FadeInCoroutine(fadeDuration));
+        yield return FadeInCoroutine(fadeDuration);
+        transicao = null;
     }
 
     private IEnumerator FadeInCoroutine(float duration)
@@ -86,7 +189,7 @@ public class AudioPlayer : MonoBehaviour
 
         while (audioSource.volume < targetVolume)
         {
-            audioSource.volume += Time.deltaTime / duration;
+            audioSource.volume += Time.unscaledDeltaTime / Mathf.Max(0.01f, duration);
             yield return null;
         }
 
@@ -99,15 +202,15 @@ public class AudioPlayer : MonoBehaviour
 
         while (audioSource.volume > 0)
         {
-            audioSource.volume -= startVolume * Time.deltaTime / duration;
+            audioSource.volume -= startVolume * Time.unscaledDeltaTime / Mathf.Max(0.01f, duration);
             yield return null;
         }
 
         audioSource.Stop();
-        audioSource.volume = startVolume; // Restaura o volume para o próximo áudio
+        audioSource.volume = startVolume; // Restaura o volume para o prï¿½ximo ï¿½udio
     }
 
-    // Métodos para acionar eventos
+    // Mï¿½todos para acionar eventos
     public void StartGame()
     {
         OnGameStart?.Invoke();
@@ -117,6 +220,6 @@ public class AudioPlayer : MonoBehaviour
     public void GameOver()
     {
         OnGameOver?.Invoke();
-        PlayGameOverAudio(); // Toca o áudio de Game Over
+        PlayGameOverAudio(); // Toca o ï¿½udio de Game Over
     }
 }

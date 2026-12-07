@@ -24,6 +24,9 @@ public class AsteroidMovement : MonoBehaviour
     [Tooltip("Direction in which the asteroid moves.")]
     public Vector3 movementDirection = Vector3.back;
 
+    private float multiplicadorDeVelocidade = 1f;
+    public void AjustarDificuldade(float multiplicador) => multiplicadorDeVelocidade = Mathf.Max(1f, multiplicador);
+
     private float rotationalSpeed;
     private float asteroidSpeed;
     private Rigidbody rb;
@@ -32,15 +35,16 @@ public class AsteroidMovement : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
 
-        // Configuração recomendada para objeto espacial (feita cedo, antes de qualquer simulação)
+        // Configuraï¿½ï¿½o recomendada para objeto espacial (feita cedo, antes de qualquer simulaï¿½ï¿½o)
         rb.useGravity = false;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.linearDamping = 0f;
         rb.angularDamping = 0f;
     }
 
     private void Start()
     {
-        // A velocidade inicial nunca passa da máxima (antes era cortada no primeiro FixedUpdate)
+        // A velocidade inicial nunca passa da mï¿½xima (antes era cortada no primeiro FixedUpdate)
         asteroidSpeed = Mathf.Clamp(initialSpeed, 0f, Mathf.Max(maxSpeed, 0f));
 
         transform.rotation = Random.rotation;
@@ -53,11 +57,13 @@ public class AsteroidMovement : MonoBehaviour
         movementDirection = movementDirection.normalized;
 
         // Velocidade inicial
-        rb.linearVelocity = movementDirection * asteroidSpeed;
+        rb.linearVelocity = movementDirection * (asteroidSpeed * multiplicadorDeVelocidade);
     }
 
     private void FixedUpdate()
     {
+        if (rb.isKinematic) return;
+
         asteroidSpeed = Mathf.Clamp(
             asteroidSpeed + speedIncreaseRate * Time.fixedDeltaTime,
             0f,
@@ -68,10 +74,10 @@ public class AsteroidMovement : MonoBehaviour
             ? rb.linearVelocity.normalized
             : movementDirection;
 
-        rb.linearVelocity = direcaoAtual * asteroidSpeed;
+        rb.linearVelocity = direcaoAtual * (asteroidSpeed * multiplicadorDeVelocidade);
 
-        // Mesma rotação de antes (eixo local (1,1,1) a rotationalSpeed graus/s por eixo),
-        // mas feita pela física em vez de transform.Rotate, o que evita jitter e colisões inconsistentes.
+        // Mesma rotaï¿½ï¿½o de antes (eixo local (1,1,1) a rotationalSpeed graus/s por eixo),
+        // mas feita pela fï¿½sica em vez de transform.Rotate, o que evita jitter e colisï¿½es inconsistentes.
         rb.angularVelocity = (rb.rotation * Vector3.one) * (rotationalSpeed * Mathf.Deg2Rad);
     }
 

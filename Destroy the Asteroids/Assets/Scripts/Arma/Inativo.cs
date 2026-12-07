@@ -3,19 +3,19 @@ using System.Collections;
 
 public class Inativo : MonoBehaviour
 {
-    [Header("Configurações de Inatividade")]
-    [Tooltip("Tempo de inatividade antes da ativação.")]
+    [Header("Configuraï¿½ï¿½es de Inatividade")]
+    [Tooltip("Tempo de inatividade antes da ativaï¿½ï¿½o.")]
     [SerializeField] private float tempoDeInatividade = 5f;
 
     [Header("Travamento absoluto")]
-    [Tooltip("Enquanto o jogo não começar, trava totalmente posição e rotação.")]
+    [Tooltip("Enquanto o jogo nï¿½o comeï¿½ar, trava totalmente posiï¿½ï¿½o e rotaï¿½ï¿½o.")]
     [SerializeField] private bool travarTransformTotalmente = true;
 
-    [Tooltip("Se true, trava também o Rigidbody enquanto estiver inativo.")]
+    [Tooltip("Se true, trava tambï¿½m o Rigidbody enquanto estiver inativo.")]
     [SerializeField] private bool travarRigidbody = true;
 
     [Header("Filhos")]
-    [Tooltip("Se true, ao ativar só reativa os filhos que estavam ativos no início. Se false, reativa todos (comportamento antigo).")]
+    [Tooltip("Se true, ao ativar sï¿½ reativa os filhos que estavam ativos no inï¿½cio. Se false, reativa todos (comportamento antigo).")]
     [SerializeField] private bool restaurarEstadoOriginalDosFilhos = true;
 
     private bool jogoFinalizado = false;
@@ -30,8 +30,8 @@ public class Inativo : MonoBehaviour
     private Transform[] filhos;
     private bool[] estadoOriginalFilhos;
 
-    [Header("Configuração de Áudio")]
-    [Tooltip("Áudio reproduzido quando o tempo de inatividade chega a zero.")]
+    [Header("Configuraï¿½ï¿½o de ï¿½udio")]
+    [Tooltip("ï¿½udio reproduzido quando o tempo de inatividade chega a zero.")]
     [SerializeField] private AudioClip ativacaoSound;
     private AudioSource audioSource;
 
@@ -62,7 +62,7 @@ public class Inativo : MonoBehaviour
 
     private void OnDisable()
     {
-        // Corrotinas param quando o objeto é desativado; sem isso a contagem ficaria "presa"
+        // Corrotinas param quando o objeto ï¿½ desativado; sem isso a contagem ficaria "presa"
         PararContagem();
     }
 
@@ -218,12 +218,16 @@ public class Inativo : MonoBehaviour
 
     public void NotificarInicioDoJogo()
     {
+        if (TryGetComponent(out NaveMae naveMae)) naveMae.ResetarOndasDeDrones();
+
         jogoFinalizado = false;
         IniciarContagem();
     }
 
     public void CongelarTempoDeInatividade()
     {
+        if (TryGetComponent(out NaveMae naveMae)) naveMae.PararLiberacaoDeDrones();
+
         jogoFinalizado = true;
         PararContagem();
         AplicarTravamentoTotal();

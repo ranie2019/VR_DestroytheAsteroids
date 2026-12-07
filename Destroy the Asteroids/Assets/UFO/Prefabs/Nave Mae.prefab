@@ -5990,7 +5990,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 8089, y: -1526, z: -1558}
-  m_LocalScale: {x: 35, y: 35, z: 35}
+  m_LocalScale: {x: 47.978, y: 47.978, z: 47.978}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6592103575758523033}
@@ -6019,7 +6019,7 @@ MonoBehaviour:
   velocidade: 200
   velocidadeRotacao: 0.2
   distanciaParaTrocar: 5
-  distanciaAntecipacaoCurva: 4
+  distanciaAntecipacaoCurva: 5
   velocidadeCurva: 50
   modeloForwardLocal: {x: 0, y: 0, z: 1}
   modeloUpLocal: {x: 0, y: 1, z: 0}
@@ -6042,10 +6042,15 @@ MonoBehaviour:
   velocidadeRotacaoZ: 200
   prefabParaSpawnar: {fileID: 4052942327766511867, guid: 80227d6196462c14a8e5e4a048a8e698,
     type: 3}
-  quantidadeSpawn: 50
+  quantidadeSpawn: 8
+  maximoDronesAtivos: 16
+  avisoDeDrones: {fileID: -7223674403256130707, guid: d9f405dc6602b5446adc6ffa9acd8daf, type: 3}
+  somDeAviso: {fileID: 8300000, guid: a10ae0068f6d45dc811cfe25b2b2cff9, type: 3}
+  segundosDeAviso: 3
+  projetilDosDrones: {fileID: 8776194668723731899, guid: c729638200f745842bb6e547b4cbc586, type: 3}
   pontoDeSpawnDosDrones: {fileID: 7655703799893651620}
   offsetSpawn: {x: 0, y: 0.5, z: 0}
-  raioAleatorio: 3
+  raioAleatorio: 28
   paiDosSpawns: {fileID: 0}
 --- !u!114 &189855532977689705
 MonoBehaviour:
@@ -6062,6 +6067,7 @@ MonoBehaviour:
   tempoDeInatividade: 0.1
   travarTransformTotalmente: 1
   travarRigidbody: 1
+  restaurarEstadoOriginalDosFilhos: 1
   ativacaoSound: {fileID: 8300000, guid: 934107b62714e7a45b406e5f37853441, type: 3}
 --- !u!82 &505146442416584592
 AudioSource:

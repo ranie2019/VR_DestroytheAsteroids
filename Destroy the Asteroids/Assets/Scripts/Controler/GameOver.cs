@@ -41,36 +41,138 @@ public class GameOver : MonoBehaviour
     [SerializeField] private PontoController pontoController;
     [SerializeField] private PlacarRecords placarRecords;
 
-    // Vários asteroides podem colidir no mesmo frame; o Game Over só pode rodar uma vez
-    private int ultimoFrameGameOver = -1;
+    [SerializeField] private TMPro.TMP_Text tituloResultado;
+    private TMPro.TMP_Text resumoDaRodada;
+    [SerializeField] private Collider superficieTerra;
+    [SerializeField] private PopupController prefabAlertaImpacto;
+
+    private PopupController avisoImpacto;
+    private AsteroidHit alvoCritico;
+    private Transform cameraJogador;
+    private float proximaBuscaDeImpacto;
+    private float impactoPrevistoEm;
+
+    private void LateUpdate()
+    {
+        if (prefabAlertaImpacto == null || superficieTerra == null) return;
+        if (pontoController == null || pontoController.RodadaEncerrada)
+        {
+            if (audioPlayer != null) audioPlayer.DefinirRiscoTerra(0f);
+            OcultarAlertaImpacto();
+            return;
+        }
+
+        if (Time.time >= proximaBuscaDeImpacto)
+        {
+            proximaBuscaDeImpacto = Time.time + 0.2f;
+            alvoCritico = AsteroidHit.EncontrarImpactoIminente(superficieTerra, 6f, out float segundos);
+            impactoPrevistoEm = Time.time + segundos;
+        }
+
+        if (alvoCritico == null || alvoCritico.EstaDestruido)
+        {
+            if (audioPlayer != null) audioPlayer.DefinirRiscoTerra(0f);
+            OcultarAlertaImpacto();
+            return;
+        }
+
+        if (audioPlayer != null)
+            audioPlayer.DefinirRiscoTerra(Mathf.InverseLerp(6f, 0f, impactoPrevistoEm - Time.time));
+
+        if (cameraJogador == null && Camera.main != null) cameraJogador = Camera.main.transform;
+        if (cameraJogador == null) return;
+
+        if (avisoImpacto == null)
+        {
+            avisoImpacto = Instantiate(prefabAlertaImpacto);
+            avisoImpacto.ConfigurarAlertaDeImpacto();
+        }
+
+        Vector3 posicaoAlvo = alvoCritico.transform.position;
+        float distancia = Vector3.Distance(posicaoAlvo, cameraJogador.position);
+        avisoImpacto.transform.position = posicaoAlvo + Vector3.up * (distancia * 0.022f);
+        avisoImpacto.transform.localScale = Vector3.one * Mathf.Max(0.075f, distancia * 0.12f);
+        avisoImpacto.gameObject.SetActive(true);
+    }
+
+    private void OcultarAlertaImpacto()
+    {
+        if (avisoImpacto != null) avisoImpacto.gameObject.SetActive(false);
+    }
 
     private void OnCollisionEnter(Collision collision)
     {
         if (collision.gameObject.CompareTag(asteroidTag))
         {
-            HandleGameOver(collision);
+            AsteroidHit impacto = collision.gameObject.GetComponentInParent<AsteroidHit>();
+            if (impacto != null && impacto.EstaDestruido) return;
+
+            EncerrarRodada(collision);
         }
     }
 
-    private void HandleGameOver(Collision collision)
+    private void EncerrarRodada(Collision collision)
     {
-        if (ultimoFrameGameOver == Time.frameCount)
-            return;
+        PontoController pontos = pontoController != null
+            ? pontoController
+            : FindFirstObjectByType<PontoController>();
+        if (pontos != null && !pontos.TentarEncerrarRodada()) return;
 
-        ultimoFrameGameOver = Time.frameCount;
+        OcultarAlertaImpacto();
+        DemoTimer timer = FindFirstObjectByType<DemoTimer>();
+        if (timer != null) timer.StopTimer();
+        ExibirResultado(collision != null ? "EARTH LOST" : "DEMO COMPLETE", pontos);
 
         FreezeInativoScripts();
         FreezeSpawners();
+        RegistrarPlacar();
         ShowGameOverUI();
         DestroyAllAsteroids();
-        ActivateParticleSystems();
-        DisableObjectMeshRenderer();
+        if (collision != null)
+        {
+            ActivateParticleSystems();
+            DisableObjectMeshRenderer();
+            Destroy(collision.gameObject);
+        }
         DisableWeapons();
-        Destroy(collision.gameObject);
         PlayGameOverAudio();
         AtivarTeclado();
         AtivarRecord();
-        RegistrarPlacar();
+    }
+
+    public void ExibirResultado(string titulo, PontoController pontos)
+    {
+        if (tituloResultado == null) return;
+        tituloResultado.text = titulo;
+        if (pontos == null) return;
+
+        if (resumoDaRodada == null)
+        {
+            resumoDaRodada = Instantiate(tituloResultado, tituloResultado.transform.parent);
+            resumoDaRodada.name = "Round summary";
+            resumoDaRodada.raycastTarget = false;
+            resumoDaRodada.enableAutoSizing = true;
+            resumoDaRodada.fontSizeMin = tituloResultado.fontSize * 0.27f;
+            resumoDaRodada.fontSizeMax = tituloResultado.fontSize * 0.44f;
+            resumoDaRodada.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            var rect = resumoDaRodada.rectTransform;
+            rect.anchoredPosition = tituloResultado.rectTransform.anchoredPosition + Vector2.up * 0.45f;
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 0.44f);
+        }
+
+        int pontuacao = pontos.GetPontosFinais();
+        int faltaram = pontos.RecordeAntesDaRodada - pontuacao;
+        int segundos = pontos.DuracaoFinalMs / 1000;
+        string recorde = faltaram < 0 ? "NEW BEST" : faltaram == 0 ? "BEST TIED" : $"{faltaram:N0} TO TIE BEST";
+        resumoDaRodada.text = $"{pontuacao:N0} POINTS  |  {segundos / 60:00}:{segundos % 60:00}\n{recorde}";
+#if !DESTROY_ASTEROIDS_DEMO
+        resumoDaRodada.text += $"\n{pontos.AsteroidesDerrubados} ASTEROIDS  |  {pontos.DronesDerrubados} DRONES";
+#endif
+    }
+
+    public void EncerrarPorTempo()
+    {
+        EncerrarRodada(null);
     }
 
     private void RegistrarPlacar()
