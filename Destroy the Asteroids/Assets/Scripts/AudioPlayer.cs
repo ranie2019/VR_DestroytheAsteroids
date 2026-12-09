@@ -182,14 +182,19 @@ public class AudioPlayer : MonoBehaviour
         transicao = null;
     }
 
+    [SerializeField, Range(0f, 1f)] private float volumeDaMusica = 0.45f;
+
     private IEnumerator FadeInCoroutine(float duration)
     {
-        float targetVolume = 1f;
+        float targetVolume = volumeDaMusica;
         audioSource.volume = 0f;
+        float tempo = 0f;
+        float duracao = Mathf.Max(0.01f, duration);
 
-        while (audioSource.volume < targetVolume)
+        while (tempo < duracao && targetVolume > 0f)
         {
-            audioSource.volume += Time.unscaledDeltaTime / Mathf.Max(0.01f, duration);
+            tempo += Time.unscaledDeltaTime;
+            audioSource.volume = targetVolume * Mathf.Clamp01(tempo / duracao);
             yield return null;
         }
 

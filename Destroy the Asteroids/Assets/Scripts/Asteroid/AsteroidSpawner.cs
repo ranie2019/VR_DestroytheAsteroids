@@ -61,9 +61,6 @@ public class AsteroidSpawner : MonoBehaviour
     [SerializeField, Min(0f)] private float ganhoDeVelocidadePorEtapa;
     [SerializeField, Min(1f)] private float velocidadeMaximaPorEtapa = 1f;
     private float multiplicadorDeVelocidade = 1f;
-    [SerializeField] private Collider alvoDaAbertura;
-    [SerializeField, Min(1f)] private float distanciaDaAbertura = 4400f;
-    private bool aberturaLiberada;
 
     private float intervaloSpawnOriginal;
     private float tempoAtivoOriginal;
@@ -164,26 +161,9 @@ public class AsteroidSpawner : MonoBehaviour
         if (maximoAsteroidesAtivos > 0 && asteroidesGerados.Count >= maximoAsteroidesAtivos) return;
 
         Vector3 pos = GetRandomSpawnPosition();
-        bool abertura = !aberturaLiberada && alvoDaAbertura != null && prefab.TryGetComponent<AsteroidMovement>(out _);
-        Vector3 rumoDaAbertura = Vector3.zero;
-        if (abertura)
-        {
-            Vector3 centro = alvoDaAbertura.bounds.center;
-            rumoDaAbertura = (centro - transform.position).normalized;
-            if (rumoDaAbertura.sqrMagnitude > 0f) pos = centro - rumoDaAbertura * distanciaDaAbertura;
-            else abertura = false;
-        }
-
         GameObject asteroide = Instantiate(prefab, pos, Quaternion.identity, paiDosAsteroides);
-        if ((abertura || multiplicadorDeVelocidade > 1f) && asteroide.TryGetComponent(out AsteroidMovement movimento))
-        {
+        if (multiplicadorDeVelocidade > 1f && asteroide.TryGetComponent(out AsteroidMovement movimento))
             movimento.AjustarDificuldade(multiplicadorDeVelocidade);
-            if (abertura)
-            {
-                movimento.movementDirection = rumoDaAbertura;
-                aberturaLiberada = true;
-            }
-        }
         if (maximoAsteroidesAtivos > 0 || (paiDosAsteroides == null && limparAsteroidesNoReset))
             asteroidesGerados.Add(asteroide);
 
@@ -210,7 +190,6 @@ public class AsteroidSpawner : MonoBehaviour
         timerSpawn = 0f;
         timerDificuldade = 0f;
         multiplicadorDeVelocidade = 1f;
-        aberturaLiberada = false;
 
         intervaloSpawn = intervaloSpawnOriginal;
         tempoAtivo = tempoAtivoOriginal;

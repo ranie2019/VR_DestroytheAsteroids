@@ -35,7 +35,7 @@ namespace VRKeys
         }
 
         // Método chamado quando ocorre uma colisão com outro objeto
-        private void OnTriggerEnter(Collider other)
+        private new void OnTriggerEnter(Collider other)
         {
             // Verifica se o objeto que colidiu não é nulo
             if (other != null)
@@ -56,7 +56,7 @@ namespace VRKeys
         }
 
         // Método que ativa efeitos visuais/sonoros por um período de tempo
-        private void ActivateFor(float duration)
+        private new void ActivateFor(float duration)
         {
             // Exemplo de ativação temporária (pode ser substituído por seu próprio efeito)
             // Aqui você pode ativar a animação ou um som para indicar que a tecla foi pressionada

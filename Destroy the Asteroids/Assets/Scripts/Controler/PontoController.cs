@@ -91,7 +91,7 @@ public class PontoController : MonoBehaviour
     /// </summary>
     public void AddPontos(int pontos)
     {
-        if (rodadaEncerrada) return;
+        if (!RodadaEmAndamento) return;
 
         long novaPontuacao = (long)pontosAtuais + pontos;
         pontosAtuais = (int)System.Math.Clamp(novaPontuacao, 0L, int.MaxValue);

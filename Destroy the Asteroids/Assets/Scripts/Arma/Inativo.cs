@@ -46,6 +46,7 @@ public class Inativo : MonoBehaviour
     private void Awake()
     {
         InicializarComponentes();
+        bool exibirNaveEmEspera = TryGetComponent(out NaveMae naveMae) && naveMae.PrepararPosicaoDeEspera();
 
         posicaoInicial = transform.position;
         rotacaoInicial = transform.rotation;
@@ -56,7 +57,11 @@ public class Inativo : MonoBehaviour
             rbKinematicOriginal = rb.isKinematic;
         }
 
-        DesativarObjetos();
+        if (!exibirNaveEmEspera)
+            DesativarObjetos();
+        else if (boxCollider != null)
+            boxCollider.enabled = false;
+
         AplicarTravamentoTotal();
     }
 

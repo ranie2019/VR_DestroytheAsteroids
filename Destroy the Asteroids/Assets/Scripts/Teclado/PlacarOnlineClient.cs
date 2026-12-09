@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.CloudCode;
 using Unity.Services.Core;
+using Unity.Services.Core.Environments;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -14,6 +15,8 @@ using UnityEngine;
 public class PlacarOnlineClient : MonoBehaviour
 {
     [SerializeField] private string enderecoHttps;
+    [SerializeField] private string enderecoLocalizacaoHttps;
+    private Task<Localizacao> localizacaoPendente;
     [SerializeField] private bool usarUnityCloud;
     private string codigoPais = string.Empty;
     private string codigoRegiao = string.Empty;
@@ -31,6 +34,13 @@ public class PlacarOnlineClient : MonoBehaviour
         public string nome;
         public int pontos;
         public int duracaoMs;
+        public string codigoPais;
+        public string regiao;
+    }
+
+    [Serializable]
+    private sealed class Localizacao
+    {
         public string codigoPais;
         public string regiao;
     }
@@ -59,13 +69,25 @@ public class PlacarOnlineClient : MonoBehaviour
     private const string EndpointUgs = "asteroids-ranking-v1";
     private static Task sessaoUgs;
 
-    private bool UsarUgs => usarUnityCloud && string.IsNullOrWhiteSpace(enderecoHttps) &&
+#if UNITY_EDITOR
+    private const string AmbienteUgs = "ranking-test";
+    private bool UgsHabilitado => true;
+#else
+    private const string AmbienteUgs = "production";
+    private bool UgsHabilitado => usarUnityCloud;
+#endif
+
+    private bool UsarUgs => UgsHabilitado && string.IsNullOrWhiteSpace(enderecoHttps) &&
                             !string.IsNullOrWhiteSpace(Application.cloudProjectId);
 
     private static async Task InicializarSessaoUgs()
     {
-        await UnityServices.InitializeAsync();
-        if (!AuthenticationService.Instance.IsSignedIn)
+        var opcoes = new InitializationOptions().SetEnvironmentName(AmbienteUgs);
+#if UNITY_EDITOR
+        opcoes.SetProfile("ranking-test");
+#endif
+        await UnityServices.InitializeAsync(opcoes);
+        if (!AuthenticationService.Instance.IsSignedIn || AuthenticationService.Instance.IsExpired)
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
     }
 
@@ -121,14 +143,42 @@ public class PlacarOnlineClient : MonoBehaviour
         versaoDaConsulta++;
     }
 
+    public void PrepararLocalizacaoDaRodada()
+    {
+        localizacaoPendente = (UsarUgs || Endereco != null) && Uri.TryCreate(enderecoLocalizacaoHttps, UriKind.Absolute, out Uri uri) &&
+            uri.Scheme == Uri.UriSchemeHttps ? ConsultarLocalizacao(uri) : null;
+    }
+
+    private static async Task<Localizacao> ConsultarLocalizacao(Uri uri)
+    {
+        using var prazo = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            using HttpResponseMessage resposta = await http.GetAsync(uri, prazo.Token);
+            if (!resposta.IsSuccessStatusCode) return null;
+            string json = await resposta.Content.ReadAsStringAsync();
+            return JsonUtility.FromJson<Localizacao>(json);
+        }
+        catch (Exception erro) when (erro is HttpRequestException or TaskCanceledException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public void MostrarFimDaRodada()
     {
         partidaAtual = null;
         etapa = Etapa.Nome;
-        codigoPais = string.Empty;
-        codigoRegiao = string.Empty;
+        Localizacao detectada = localizacaoPendente?.Status == TaskStatus.RanToCompletion
+            ? localizacaoPendente.Result : null;
+        codigoPais = Normalizar(detectada?.codigoPais, "^[A-Z]{2}$");
+        codigoRegiao = codigoPais.Length == 0 ? string.Empty : Normalizar(detectada?.regiao, "^[A-Z0-9]{1,8}$");
         gameObject.SetActive(true);
-        painel.ExibirControleLocalizacao("Set country / region (optional)");
+        painel.ExibirRegiaoLocal(codigoRegiao);
+        string local = codigoRegiao.Length == 0 ? codigoPais : $"{codigoPais}-{codigoRegiao}";
+        painel.ExibirControleLocalizacao(local.Length == 0
+            ? "Set country / region (optional)"
+            : $"Detected location: {local} • Change region");
         painel.MostrarGlobal();
         _ = EnviarPendentes();
     }
@@ -183,6 +233,7 @@ public class PlacarOnlineClient : MonoBehaviour
         etapa = Etapa.Nome;
         string local = codigoPais.Length == 0 ? string.Empty : $" ({codigoPais}{(codigoRegiao.Length == 0 ? "" : "-" + codigoRegiao)})";
         painel.ExibirControleLocalizacao("Enter your name on the keyboard • Change region" + local);
+        painel.ExibirRegiaoLocal(codigoRegiao);
         AtualizarAba(painel.AbaAtual);
     }
 
@@ -273,6 +324,7 @@ public class PlacarOnlineClient : MonoBehaviour
         catch (HttpRequestException) { }
         catch (TaskCanceledException) { }
         catch (RequestFailedException) { }
+        catch (ServicesInitializationException) { }
         finally
         {
             enviando = false;
@@ -307,7 +359,6 @@ public class PlacarOnlineClient : MonoBehaviour
                 {
                     { "operacao", "consultar" },
                     { "aba", escopo },
-                    { "id", id },
                     { "pais", pais },
                     { "regiao", regiao }
                 };
@@ -325,7 +376,7 @@ public class PlacarOnlineClient : MonoBehaviour
             if (!string.IsNullOrEmpty(resultado.status)) painel.ExibirStatus(aba, resultado.status);
             else painel.Exibir(aba, resultado.melhores, resultado.temJogador ? resultado.jogador : null);
         }
-        catch (Exception erro) when (erro is HttpRequestException or TaskCanceledException or FormatException or ArgumentException or RequestFailedException)
+        catch (Exception erro) when (erro is HttpRequestException or TaskCanceledException or FormatException or ArgumentException or RequestFailedException or ServicesInitializationException)
         {
             if (ConsultaAtual(versao)) painel.ExibirStatus(aba, "Online ranking unavailable");
         }

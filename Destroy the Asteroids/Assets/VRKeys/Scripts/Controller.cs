@@ -19,24 +19,26 @@ namespace VRKeys {
 	/// </summary>
 	public class Controller : MonoBehaviour {
 		private Mallet mallet;
-		private InputDeviceRole role = InputDeviceRole.Unknown;
+		private InputDeviceCharacteristics caracteristicas;
+		private readonly List<InputDevice> dispositivos = new List<InputDevice> ();
 		private InputDevice _device = new InputDevice ();
 
 		private void Start () {
 			mallet = GetComponent<Mallet> ();
 
-			role = (mallet.hand == Mallet.MalletHand.Left) ? InputDeviceRole.LeftHanded : InputDeviceRole.RightHanded;
+			caracteristicas = InputDeviceCharacteristics.Controller |
+				((mallet.hand == Mallet.MalletHand.Left) ? InputDeviceCharacteristics.Left : InputDeviceCharacteristics.Right);
 		}
 
 		private InputDevice GetDevice () {
 			if (_device.isValid) return _device;
-			if (role == InputDeviceRole.Unknown) return _device;
+			if (caracteristicas == InputDeviceCharacteristics.None) return _device;
 
-			List<InputDevice> devices = new List<InputDevice> ();
-			InputDevices.GetDevicesWithRole (role, devices);
-
-			if (devices.Count > 0 && devices[0].isValid) {
-				_device = devices[0];
+			InputDevices.GetDevicesWithCharacteristics (caracteristicas, dispositivos);
+			foreach (InputDevice dispositivo in dispositivos) {
+				if (!dispositivo.isValid) continue;
+				_device = dispositivo;
+				break;
 			}
 
 			return _device;

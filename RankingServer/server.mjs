@@ -33,7 +33,7 @@ const queries = {
 
 function preparar(filter) {
   return {
-    top: db.prepare(`SELECT nome,pontos,codigoPais FROM partidas WHERE ${filter}
+    top: db.prepare(`SELECT nome,pontos,codigoPais,regiao FROM partidas WHERE ${filter}
       ORDER BY pontos DESC,duracaoMs DESC,ordem ASC LIMIT 100`),
     antes: db.prepare(`SELECT COUNT(*) AS total FROM partidas WHERE ${filter} AND
       (pontos > ? OR (pontos = ? AND duracaoMs > ?) OR (pontos = ? AND duracaoMs = ? AND ordem < ?))`)
@@ -93,13 +93,13 @@ const server = createServer(async (req, res) => {
       }
       const args = filtro === 'regional' ? [pais, regiao] : filtro === 'nacional' ? [pais] : [];
       const consulta = queries[filtro];
-      const melhores = consulta.top.all(...args).map((row, index) => ({ ...row, posicao: index + 1 }));
+      const melhores = consulta.top.all(...args).map((row, index) => ({ ...row, regiao: filtro === 'nacional' ? row.regiao : '', posicao: index + 1 }));
       const pertence = partida && (filtro === 'global' || (partida.codigoPais === pais &&
         (filtro !== 'regional' || partida.regiao === regiao)));
       if (!pertence) return enviar(res, 200, { melhores, temJogador: false });
-      const { nome, pontos, duracaoMs, codigoPais, ordem } = partida;
+      const { nome, pontos, duracaoMs, codigoPais, regiao: regiaoJogador, ordem } = partida;
       const { total } = consulta.antes.get(...args, pontos, pontos, duracaoMs, pontos, duracaoMs, ordem);
-      return enviar(res, 200, { melhores, temJogador: true, jogador: { nome, pontos, codigoPais, posicao: total + 1 } });
+      return enviar(res, 200, { melhores, temJogador: true, jogador: { nome, pontos, codigoPais, regiao: filtro === 'nacional' ? regiaoJogador : '', posicao: total + 1 } });
     }
     return enviar(res, 404, { erro: 'not_found' });
   } catch (error) {

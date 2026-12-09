@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System;
 using System.Linq;
 using UnityEditor;
@@ -51,3 +52,4 @@ internal static class AsteroidsBuildMenu
         Debug.Log("Build saved to " + report.summary.outputPath);
     }
 }
+#endif

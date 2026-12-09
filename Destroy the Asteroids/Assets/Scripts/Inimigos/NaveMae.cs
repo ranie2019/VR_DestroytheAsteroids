@@ -84,6 +84,9 @@ public class NaveMae : MonoBehaviour
 
     // Dire��o real usada no movimento
     private Vector3 direcaoMovimentoAtual;
+    [SerializeField, Min(0f)] private float segundosAproximacaoInicial = 7.5f;
+    private float aproximacaoRestante;
+    private bool aberturaPosicionada;
 
     void Awake()
     {
@@ -116,12 +119,19 @@ public class NaveMae : MonoBehaviour
 
     void Update()
     {
-        if (pontos == null || pontos.Length == 0)
+        if (RodadaEncerrada || pontos == null || pontos.Length == 0)
             return;
 
         // Garante �ndice v�lido e pula pontos que foram destru�dos/esvaziados (antes a nave travava neles)
         if (!GarantirPontoValido())
             return;
+
+        if (aproximacaoRestante > 0f && indice == 0)
+        {
+            AproximarDoPrimeiroPonto();
+            AtualizarVisual();
+            return;
+        }
 
         // ===== MOVIMENTO =====
         Vector3 pos = transform.position;
@@ -210,6 +220,11 @@ public class NaveMae : MonoBehaviour
             }
         }
 
+        AtualizarVisual();
+    }
+
+    private void AtualizarVisual()
+    {
         // ===== ROTA��O VISUAL =====
         // Usa a dire��o real do movimento, n�o a dire��o crua do alvo
         if (direcaoMovimentoAtual.sqrMagnitude > 0.0001f)
@@ -259,7 +274,7 @@ public class NaveMae : MonoBehaviour
         return false;
     }
 
-    private bool RodadaEncerrada => placarDaRodada != null && placarDaRodada.RodadaEncerrada;
+    private bool RodadaEncerrada => placarDaRodada != null && !placarDaRodada.RodadaEmAndamento;
 
     private void AtualizarAvisoDaOnda(float distancia)
     {
@@ -371,12 +386,56 @@ public class NaveMae : MonoBehaviour
         liberandoDrones = false;
     }
 
+    private void AproximarDoPrimeiroPonto()
+    {
+        Vector3 alvo = pontos[0].position;
+        float passo = Mathf.Min(Time.deltaTime, aproximacaoRestante);
+        transform.position = Vector3.Lerp(transform.position, alvo, passo / aproximacaoRestante);
+        aproximacaoRestante -= passo;
+        AtualizarAvisoDaOnda(Vector3.Distance(transform.position, alvo));
+
+        if (aproximacaoRestante > 0f) return;
+        OcultarAvisoDaOnda();
+        SpawnarNoPonto1();
+        indice = pontos.Length > 1 ? 1 : 0;
+        jaSpawnouNoPonto1NestaChegada = indice == 0;
+        avisouNestaPassagem = false;
+    }
+
     public void ResetarOndasDeDrones()
     {
         PararLiberacaoDeDrones();
         liberacaoSuspensa = false;
         ondasLiberadas = 0;
         avisouNestaPassagem = false;
+        jaSpawnouNoPonto1NestaChegada = false;
+        aproximacaoRestante = 0f;
+        if (!aberturaPosicionada || pontos == null || pontos.Length < 2 || pontos[0] == null) return;
+
+        indice = 0;
+        Vector3 trecho = pontos[0].position - transform.position;
+        if (trecho.sqrMagnitude <= 0.0001f) return;
+
+        direcaoMovimentoAtual = trecho.normalized;
+        aproximacaoRestante = segundosAproximacaoInicial;
+    }
+
+    public bool PrepararPosicaoDeEspera()
+    {
+        if (segundosAproximacaoInicial <= 0f || velocidade <= 0f ||
+            pontos == null || pontos.Length < 2 || pontos[0] == null) return false;
+
+        Transform pontoAnterior = pontos[pontos.Length - 1];
+        Vector3 chegada = pontos[0].position;
+        Vector3 origem = pontoAnterior != null ? pontoAnterior.position : transform.position;
+        Vector3 trecho = chegada - origem;
+        if (trecho.sqrMagnitude <= 0.0001f) return false;
+
+        Vector3 direcao = trecho.normalized;
+        float distancia = Mathf.Min(trecho.magnitude, velocidade * segundosAproximacaoInicial);
+        transform.position = chegada - direcao * distancia;
+        aberturaPosicionada = true;
+        return true;
     }
 
     public void PararLiberacaoDeDrones()
@@ -384,6 +443,7 @@ public class NaveMae : MonoBehaviour
         if (liberandoDrones) StopAllCoroutines();
         liberandoDrones = false;
         liberacaoSuspensa = true;
+        aproximacaoRestante = 0f;
         OcultarAvisoDaOnda();
     }
 

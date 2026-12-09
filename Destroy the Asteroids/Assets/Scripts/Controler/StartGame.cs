@@ -70,6 +70,7 @@ public class StartGame : MonoBehaviour
     {
         if (placar != null) placar.ResetarPontuacao();
         if (jogador != null) jogador.ResetarVida();
+        FindFirstObjectByType<PlacarOnlineClient>(FindObjectsInactive.Include)?.PrepararLocalizacaoDaRodada();
 
         if (geradores != null)
         {

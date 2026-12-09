@@ -20,6 +20,7 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
         public string nome;
         public int pontos;
         public string codigoPais;
+        public string regiao;
     }
 
     public const int Limite = 100;
@@ -40,6 +41,7 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
         public readonly TMP_Text[] nomes = new TMP_Text[LinhasVisiveis];
         public readonly TMP_Text[] pontos = new TMP_Text[LinhasVisiveis];
         public Image[] bandeiras;
+        public TMP_Text[] siglas;
         public readonly List<Linha> resultados = new(Limite);
         public Linha? jogador;
         public string status = "Online ranking unavailable";
@@ -50,6 +52,7 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
     private Slider barra;
     private Button[] abas;
     private TMP_Text[] rotulosAbas;
+    private string regiaoLocal;
     private Image[] indicadoresAbas;
     private static readonly Color CianoAba = new(0.35f, 0.9f, 1f);
     private static readonly Color FundoAbaAtiva = new(0.055f, 0.23f, 0.29f);
@@ -126,6 +129,14 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
             TMP_Text rotulo = botao.GetComponentInChildren<TMP_Text>(true);
             rotulo.raycastTarget = false;
             rotulosAbas[i] = rotulo;
+            if (!botao.TryGetComponent(out BoxCollider _))
+            {
+                Rect area = ((RectTransform)botao.transform).rect;
+                BoxCollider alvo = botao.gameObject.AddComponent<BoxCollider>();
+                alvo.center = new Vector3(area.center.x, area.center.y, 0f);
+                alvo.size = new Vector3(area.width, area.height, 1f);
+            }
+            botao.gameObject.AddComponent<AbaPlacarPorTiro>();
 
             var cores = botao.colors;
             cores.normalColor = new Color(0.88f, 0.88f, 0.88f);
@@ -148,7 +159,12 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
 
     private Painel MontarPainel(RectTransform raiz, bool incluirBandeiras = false)
     {
-        var painel = new Painel { raiz = raiz, bandeiras = incluirBandeiras ? new Image[LinhasVisiveis] : null };
+        var painel = new Painel
+        {
+            raiz = raiz,
+            bandeiras = incluirBandeiras ? new Image[LinhasVisiveis] : null,
+            siglas = incluirBandeiras ? null : new TMP_Text[LinhasVisiveis]
+        };
         Transform posicoes = raiz.Find("Posicao");
         Transform registros = raiz.Find("Record");
 
@@ -163,20 +179,61 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
             if (incluirBandeiras)
             {
                 painel.bandeiras[i] = registro.Find("Bandeira").GetComponent<Image>();
-                TMP_Text posicao = painel.posicoes[i];
-                posicao.fontSizeMax = posicao.fontSize;
-                posicao.fontSizeMin = posicao.fontSize * 0.5f;
-                posicao.enableAutoSizing = true;
-                posicao.textWrappingMode = TextWrappingModes.NoWrap;
+            }
+            else
+            {
+                painel.siglas[i] = CriarSigla(registro, painel.nomes[i], paineis[0].bandeiras[i].rectTransform);
             }
         }
         return painel;
+    }
+
+    private TMP_Text CriarSigla(Transform registro, TMP_Text modelo, RectTransform espacoGlobal)
+    {
+        Transform espaco = registro.Find("Sigla") ?? registro.Find("Bandeira");
+        if (espaco != null && espaco.TryGetComponent(out TMP_Text existente))
+        {
+            existente.richText = false;
+            existente.raycastTarget = false;
+            return existente;
+        }
+
+        TMP_Text texto = CriarTexto("Sigla", modelo, Vector2.zero, Vector2.one, 0f, 0f,
+            espaco != null ? espaco : registro);
+        RectTransform rect = texto.rectTransform;
+        if (espaco != null)
+        {
+            if (espaco.TryGetComponent(out Image imagem)) imagem.enabled = false;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+        else
+        {
+            rect.anchorMin = espacoGlobal.anchorMin;
+            rect.anchorMax = espacoGlobal.anchorMax;
+            rect.pivot = espacoGlobal.pivot;
+            rect.sizeDelta = espacoGlobal.sizeDelta;
+            rect.anchoredPosition3D = espacoGlobal.anchoredPosition3D;
+            rect.localRotation = espacoGlobal.localRotation;
+            rect.localScale = espacoGlobal.localScale;
+        }
+        texto.fontSizeMax = modelo.fontSize;
+        texto.fontSizeMin = modelo.fontSize * 0.25f;
+        texto.enableAutoSizing = true;
+        texto.textWrappingMode = TextWrappingModes.NoWrap;
+        texto.color = modelo.color;
+        return texto;
     }
 
     public void ExibirControleLocalizacao(string instrucao)
     {
         botaoLocalizacao.gameObject.SetActive(!string.IsNullOrEmpty(instrucao));
         textoLocalizacao.text = instrucao;
+    }
+
+    public void ExibirRegiaoLocal(string regiao)
+    {
+        regiaoLocal = regiao;
     }
 
     public void MostrarGlobal() => Selecionar(Abrangencia.Global);
@@ -254,7 +311,7 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
         if (mostrarJogador)
         {
             Linha linha = jogador.Value;
-            rodape.text = mostrarBandeira ? $"{linha.nome}   {linha.pontos:N0}" : $"#{linha.posicao.ToString("N0", FormatoPosicao)}   {linha.nome}   {linha.pontos:N0}";
+            rodape.text = mostrarBandeira ? $"{linha.nome}   {linha.pontos:N0}" : $"#{linha.posicao.ToString("N0", FormatoPosicao)}   {NomeNaAba(linha)}   {linha.pontos:N0}";
             if (mostrarBandeira)
             {
                 posicaoRodapeGlobal.text = $"#{linha.posicao.ToString("N0", FormatoPosicao)}";
@@ -279,9 +336,18 @@ public class PlacarOnline : MonoBehaviour, IScrollHandler
             Linha linha = painel.resultados[indice];
             painel.posicoes[i].text = linha.posicao.ToString();
             painel.nomes[i].text = linha.nome;
+            if (painel.siglas != null)
+                painel.siglas[i].text = AbaAtual == Abrangencia.Regional ? regiaoLocal : linha.regiao;
             painel.pontos[i].text = linha.pontos.ToString("N0");
             if (painel.bandeiras != null) ExibirBandeira(painel.bandeiras[i], linha.codigoPais);
         }
+    }
+
+    private string NomeNaAba(Linha linha)
+    {
+        return AbaAtual == Abrangencia.Nacional && !string.IsNullOrEmpty(linha.regiao)
+            ? $"{linha.regiao} · {linha.nome}"
+            : linha.nome;
     }
 
     private Image CriarBandeira(Transform pai, Vector2 ancora, Vector2 posicao)

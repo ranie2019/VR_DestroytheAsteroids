@@ -10,6 +10,11 @@ public class DemoTimer : MonoBehaviour
     private float timeRemaining;
     private int lastDisplayedTime = -1;
 
+    private void OnValidate()
+    {
+        demoDuration = Mathf.Max(1f, demoDuration);
+    }
+
     private void Awake()
     {
         StopTimer();

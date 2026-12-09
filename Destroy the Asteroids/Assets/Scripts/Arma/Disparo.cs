@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.Serialization;
 using System.Collections;
 
@@ -33,8 +34,11 @@ public class Disparo : MonoBehaviour
     private PontoController placar;
     private float nextFireTime = 0f;
 
+    private XRGrabInteractable armaSeguravel;
+
     private void Awake()
     {
+        armaSeguravel = GetComponentInParent<XRGrabInteractable>();
         if (!TryGetComponent(out audioSource))
             audioSource = gameObject.AddComponent<AudioSource>();
 
@@ -44,6 +48,8 @@ public class Disparo : MonoBehaviour
 
     public void LaserGunFire()
     {
+        if (!isActiveAndEnabled || armaSeguravel == null || !armaSeguravel.isSelected) return;
+
         if (Time.time < nextFireTime)
             return;
 
@@ -64,8 +70,6 @@ public class Disparo : MonoBehaviour
 
     private void FireBulletSeguro()
     {
-        Physics.SyncTransforms();
-
         Transform spawnBase = spawnReferenciaCorreta != null ? spawnReferenciaCorreta : bulletSpawnPoint;
 
         Vector3 direcaoDisparo = spawnBase.forward.normalized;

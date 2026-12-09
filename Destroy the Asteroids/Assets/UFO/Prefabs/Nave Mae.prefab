@@ -5990,7 +5990,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 8089, y: -1526, z: -1558}
-  m_LocalScale: {x: 47.978, y: 47.978, z: 47.978}
+  m_LocalScale: {x: 30, y: 30, z: 30}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6592103575758523033}
@@ -6043,15 +6043,19 @@ MonoBehaviour:
   prefabParaSpawnar: {fileID: 4052942327766511867, guid: 80227d6196462c14a8e5e4a048a8e698,
     type: 3}
   quantidadeSpawn: 8
+  aumentoDeDronesPorOnda: 3
   maximoDronesAtivos: 16
-  avisoDeDrones: {fileID: -7223674403256130707, guid: d9f405dc6602b5446adc6ffa9acd8daf, type: 3}
+  avisoDeDrones: {fileID: -7223674403256130707, guid: d9f405dc6602b5446adc6ffa9acd8daf,
+    type: 3}
   somDeAviso: {fileID: 8300000, guid: a10ae0068f6d45dc811cfe25b2b2cff9, type: 3}
+  projetilDosDrones: {fileID: 8776194668723731899, guid: c729638200f745842bb6e547b4cbc586,
+    type: 3}
   segundosDeAviso: 3
-  projetilDosDrones: {fileID: 8776194668723731899, guid: c729638200f745842bb6e547b4cbc586, type: 3}
   pontoDeSpawnDosDrones: {fileID: 7655703799893651620}
   offsetSpawn: {x: 0, y: 0.5, z: 0}
   raioAleatorio: 28
   paiDosSpawns: {fileID: 0}
+  segundosAproximacaoInicial: 5
 --- !u!114 &189855532977689705
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6263,7 +6267,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -876546973899608171, guid: ea29b671d031a35478c49fa344649b02, type: 3}
+  - {fileID: -876546973899608171, guid: 3739e562a03fc0b4982d8aa66cc50865, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 public class LaserGunDouble : MonoBehaviour
 {
@@ -35,8 +36,11 @@ public class LaserGunDouble : MonoBehaviour
 
     private AudioSource laserAudioSource;
 
+    private XRGrabInteractable armaSeguravel;
+
     private void Awake()
     {
+        armaSeguravel = GetComponentInParent<XRGrabInteractable>();
         // Tenta obter o AudioSource automaticamente ou adiciona um novo
         if (!TryGetComponent(out laserAudioSource))
         {
@@ -48,6 +52,8 @@ public class LaserGunDouble : MonoBehaviour
 
     public void LaserGunFire()
     {
+        if (!isActiveAndEnabled || armaSeguravel == null || !armaSeguravel.isSelected) return;
+
         // Ativa a animação de disparo, se atribuída
         if (laserAnimator != null)
         {

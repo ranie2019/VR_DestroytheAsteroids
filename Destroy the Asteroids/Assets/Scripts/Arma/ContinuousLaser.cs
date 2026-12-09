@@ -1,25 +1,26 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.UI;
 
 public class ContinuousLaser : MonoBehaviour
 {
-    [Header("Configurações do Laser")]
+    [Header("Configuraï¿½ï¿½es do Laser")]
     [SerializeField] private Transform firePoint;
     [SerializeField] private float maxLaserDistance = 100f;
     [SerializeField] private LineRenderer lineRenderer;
     [SerializeField] private PontoController gameController;
     [SerializeField] private Image energyBar;
 
-    [Tooltip("Se ligado, HandleAsteroidDestruction é chamado uma única vez enquanto o laser continuar apontando para o mesmo asteroide (evita pontuar várias vezes por frame). Desligue se a ideia for causar dano contínuo.")]
+    [Tooltip("Se ligado, HandleAsteroidDestruction ï¿½ chamado uma ï¿½nica vez enquanto o laser continuar apontando para o mesmo asteroide (evita pontuar vï¿½rias vezes por frame). Desligue se a ideia for causar dano contï¿½nuo.")]
     [SerializeField] private bool chamarDestruicaoUmaVezPorAlvo = true;
 
-    [Header("Configurações de Energia")]
+    [Header("Configuraï¿½ï¿½es de Energia")]
     [SerializeField] private float maxEnergy = 100f;
     [SerializeField] private float depletionRate = 10f;
     [SerializeField] private float rechargeDelay = 5f;
     [SerializeField] private float rechargeDuration = 10f;
 
-    [Header("Configurações de Áudio")]
+    [Header("Configuraï¿½ï¿½es de ï¿½udio")]
     [SerializeField] private AudioClip laserSound;
 
     private AudioSource audioSource;
@@ -32,8 +33,11 @@ public class ContinuousLaser : MonoBehaviour
     private const int laserStart = 0;
     private const int laserEnd = 1;
 
+    private XRGrabInteractable armaSeguravel;
+
     private void Awake()
     {
+        armaSeguravel = GetComponentInParent<XRGrabInteractable>();
         maxEnergy = Mathf.Max(maxEnergy, 0.01f);
         rechargeDuration = Mathf.Max(rechargeDuration, 0.01f);
 
@@ -60,6 +64,9 @@ public class ContinuousLaser : MonoBehaviour
 
     private void Update()
     {
+        if (isLaserActive && (armaSeguravel == null || !armaSeguravel.isSelected))
+            DeactivateLaser();
+
         if (isLaserActive)
         {
             if (!isRecharging)
@@ -93,6 +100,8 @@ public class ContinuousLaser : MonoBehaviour
 
     public void ActivateLaser()
     {
+        if (!isActiveAndEnabled || armaSeguravel == null || !armaSeguravel.isSelected) return;
+
         if (currentEnergy <= 0f) return;
 
         isLaserActive = true;
@@ -136,7 +145,13 @@ public class ContinuousLaser : MonoBehaviour
         {
             lineRenderer.SetPosition(laserEnd, hit.point);
 
-            if (hit.collider.CompareTag("Asteroid"))
+            if (hit.collider.TryGetComponent(out AbaPlacarPorTiro aba))
+            {
+                if (ultimoAlvoAtingido != hit.collider)
+                    aba.Acionar();
+                ultimoAlvoAtingido = hit.collider;
+            }
+            else if (hit.collider.CompareTag("Asteroid"))
             {
                 if (!chamarDestruicaoUmaVezPorAlvo || hit.collider != ultimoAlvoAtingido)
                 {
@@ -165,7 +180,7 @@ public class ContinuousLaser : MonoBehaviour
         {
             currentEnergy = 0f;
 
-            // Comportamento original mantido: ao zerar, a recarga começa imediatamente
+            // Comportamento original mantido: ao zerar, a recarga comeï¿½a imediatamente
             isRecharging = true;
             rechargeTimer = 0f;
             DeactivateLaser();

@@ -1,6 +1,6 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using TMPro;
-using UnityEngine.InputSystem;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -22,21 +22,14 @@ public class MunicaoLimite : MonoBehaviour
     private bool recarregando = false;
     private List<AudioSource> audioSourcePool;
     private int currentAudioSourceIndex = 0;
-    private InputAction dispararAction;
     private bool disparaBuracoNegro;
+
+    private XRGrabInteractable armaSeguravel;
 
     private void Awake()
     {
+        armaSeguravel = GetComponentInParent<XRGrabInteractable>();
         disparaBuracoNegro = bulletPrefab != null && bulletPrefab.TryGetComponent(out BuracoNegro _);
-    }
-
-    private void OnEnable()
-    {
-        // Cria a action uma única vez e reutiliza nas reativações
-        if (dispararAction == null)
-            dispararAction = new InputAction(type: InputActionType.Button, binding: "<Mouse>/leftButton");
-
-        dispararAction.Enable();
     }
 
     private void Start()
@@ -48,11 +41,6 @@ public class MunicaoLimite : MonoBehaviour
 
     private void Update()
     {
-        if (dispararAction != null && dispararAction.WasPressedThisFrame() && !recarregando)
-        {
-            Disparar();
-        }
-
         if (!recarregando && municaoAtual < municaoMaxima)
         {
             IniciarRecarga();
@@ -73,6 +61,8 @@ public class MunicaoLimite : MonoBehaviour
 
     public void Disparar()
     {
+        if (!isActiveAndEnabled || armaSeguravel == null || !armaSeguravel.isSelected) return;
+
         if (municaoAtual <= 0 || bulletPrefab == null || bulletSpawnPoints == null)
             return;
 
@@ -145,19 +135,8 @@ public class MunicaoLimite : MonoBehaviour
 
     private void OnDisable()
     {
-        if (dispararAction != null)
-            dispararAction.Disable();
-
         // A corrotina de recarga é interrompida ao desativar; sem isso "recarregando" ficaria true para sempre
         recarregando = false;
     }
 
-    private void OnDestroy()
-    {
-        if (dispararAction != null)
-        {
-            dispararAction.Dispose();
-            dispararAction = null;
-        }
-    }
 }

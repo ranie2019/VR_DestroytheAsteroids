@@ -13,6 +13,7 @@ using UnityEngine.XR;
 using UnityEngine.Events;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 
 namespace VRKeys {
@@ -129,11 +130,15 @@ namespace VRKeys {
 		/// Initialization.
 		/// </summary>
 		private IEnumerator Start () {
-			XRDevice.SetTrackingSpaceType (TrackingSpaceType.RoomScale);
+			var subsistemas = new List<XRInputSubsystem> ();
+			SubsystemManager.GetSubsystems (subsistemas);
+			foreach (XRInputSubsystem subsistema in subsistemas) {
+				if (subsistema.running &&
+				    (subsistema.GetSupportedTrackingOriginModes () & TrackingOriginModeFlags.Floor) != 0)
+					subsistema.TrySetTrackingOriginMode (TrackingOriginModeFlags.Floor);
+			}
 
 			playerSpace = new GameObject ("Play Space");
-			//playerSpace.transform.localPosition = InputTracking.GetLocalPosition (XRNode.TrackingReference);
-			//playerSpace.transform.localRotation = InputTracking.GetLocalRotation (XRNode.TrackingReference);
 
 			leftHand = new GameObject ("Left Hand");
 			rightHand = new GameObject ("Right Hand");
@@ -151,14 +156,17 @@ namespace VRKeys {
 		}
 
 		private void Update () {
-			//playerSpace.transform.localPosition = InputTracking.GetLocalPosition (XRNode.TrackingReference);
-			//playerSpace.transform.localRotation = InputTracking.GetLocalRotation (XRNode.TrackingReference);
+			AtualizarPoseDaMao (XRNode.LeftHand, leftHand.transform);
+			AtualizarPoseDaMao (XRNode.RightHand, rightHand.transform);
+		}
 
-			leftHand.transform.localPosition = InputTracking.GetLocalPosition (XRNode.LeftHand);
-			leftHand.transform.localRotation = InputTracking.GetLocalRotation (XRNode.LeftHand);
-
-			rightHand.transform.localPosition = InputTracking.GetLocalPosition (XRNode.RightHand);
-			rightHand.transform.localRotation = InputTracking.GetLocalRotation (XRNode.RightHand);
+		private static void AtualizarPoseDaMao (XRNode no, Transform mao) {
+			InputDevice dispositivo = InputDevices.GetDeviceAtXRNode (no);
+			if (!dispositivo.isValid) return;
+			if (dispositivo.TryGetFeatureValue (CommonUsages.devicePosition, out Vector3 posicao))
+				mao.localPosition = posicao;
+			if (dispositivo.TryGetFeatureValue (CommonUsages.deviceRotation, out Quaternion rotacao))
+				mao.localRotation = rotacao;
 		}
 
 		private void PositionAndAttachMallets () {

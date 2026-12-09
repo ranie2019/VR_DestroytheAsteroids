@@ -30,7 +30,7 @@ A API de teste valida formato, escopo e reenvio com o mesmo ID. Antes de abrir o
 ## Unity Gaming Services (homologação)
 
 Script: asteroids-ranking-v1.js. Publicar no Cloud Code com o mesmo nome (sem .js).
-Parâmetros de texto: operacao (obrigatório), payload, aba, id, pais e regiao (opcionais).
+Parâmetros de texto: operacao (obrigatório), payload, aba, pais e regiao (opcionais).
 O script usa o token do serviço. Impedir gravação direta em Leaderboards por jogadores
 no Access Control antes de habilitar em uma distribuição pública.
 
@@ -41,11 +41,15 @@ os códigos em minúsculas. Todos os recortes oferecidos pelo cliente precisam s
 provisionados antes do lançamento. Um recorte ausente deixa o envio pendente para
 repetição, inclusive quando a etapa global já concluiu.
 
-Antes de ligar Usar Unity Cloud no cliente, confirmar com o serviço real que o
-token Cloud Code aceita o ID de partida como identificador da entrada em Leaderboards.
-Isso é necessário para registrar duas partidas com nomes diferentes sob a mesma
-sessão do headset. Validar também a ordenação nativa quando pontos e duração são
-idênticos. A pontuação composta preserva os milissegundos até 4.194.303 pontos.
+Cada ranking usa o playerId autenticado como entrada. A estratégia Keep Best
+mantém o melhor resultado daquele perfil no recorte, com nome informado no Game
+Over e desempate por duração em milissegundos. O Nacional e o Local guardam o
+melhor resultado feito em cada região selecionada. O Global guarda o melhor
+resultado geral. A posição pessoal é consultada pelo perfil, sem depender do
+identificador da última partida.
+
+Homologar com dois nomes no mesmo headset, incluindo pontuação menor, maior,
+empate e reenvio. A pontuação composta preserva os milissegundos até 4.194.303 pontos.
 Pontuações superiores ficam no ranking offline. Validação de formato e sessão
 anônima não comprovam que uma partida foi jogada.
 
